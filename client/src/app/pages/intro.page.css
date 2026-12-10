@@ -172,13 +172,12 @@ h1 em { font-style: normal; color: var(--sand); }
 }
 .lp-stage-back {
   position: absolute;
-  top: 34px;
-  left: -26px;
-  width: 80%;
+  top: 20px;
+  left: -16px;
+  width: 100%;
   border-radius: 14px;
   overflow: hidden;
-  opacity: 0.32;
-  transform: rotate(-3.5deg);
+  opacity: 0.5;
   box-shadow: 0 30px 60px -40px #000;
   pointer-events: none;
 }
