@@ -1,0 +1,308 @@
+<div class="stats">
+  <div class="stat brand">
+    <div class="label">عدد الطلاب</div>
+    <div class="value">{{ num(students().length) }}</div>
+  </div>
+  <div class="stat" [class.danger]="lateCount() > 0">
+    <div class="label">متأخرين في الدفع</div>
+    <div class="value">{{ num(lateCount()) }}</div>
+  </div>
+  <div class="stat ok">
+    <div class="label">إجمالي مصاريف الطلاب شهريًا</div>
+    <div class="value small">{{ money(monthlyTotal()) }}</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <div>
+      <h2>كل الطلاب</h2>
+      <p>اضغط على أي طالب تشوف اشتراكاته وحضوره{{ canEdit() ? '، أو عدّل بياناته من الزر اللي جنبه' : '' }}</p>
+    </div>
+    @if (canEdit()) {
+      <button class="btn primary" type="button" (click)="openNew()">+ طالب جديد</button>
+    }
+  </div>
+
+  <div class="toolbar" style="margin-bottom: 14px">
+    <input
+      class="input"
+      style="max-width: 280px"
+      type="search"
+      placeholder="دوّر بالاسم أو رقم ولي الأمر"
+      [value]="search()"
+      (input)="onSearch($event)"
+    />
+    <button class="chip" [class.active]="groupFilter() === null" (click)="setGroup(null)">كل المجموعات</button>
+    @for (group of groups(); track group.id) {
+      <button class="chip" [class.active]="groupFilter() === group.id" (click)="setGroup(group.id)">
+        {{ group.name }}
+      </button>
+    }
+  </div>
+
+  @if (loading()) {
+    <div class="empty">بيحمّل البيانات...</div>
+  } @else if (filtered().length === 0) {
+    <div class="empty">مفيش طالب بالاسم ده</div>
+  } @else {
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>الطالب</th>
+            <th>المجموعات</th>
+            <th>ولي الأمر</th>
+            <th>الشهري</th>
+            <th>الحالة</th>
+            @if (canEdit()) { <th></th> }
+          </tr>
+        </thead>
+        <tbody>
+          @for (student of filtered(); track student.id) {
+            <tr class="clickable" (click)="openStudent(student.id)">
+              <td data-label="الطالب">
+                <div class="strong">{{ student.name }}</div>
+                <div class="muted" style="font-size: 12px">{{ student.grade }}</div>
+              </td>
+              <td data-label="المجموعات">
+                @for (name of student.groups; track name) {
+                  <div style="font-size: 12.5px">{{ name }}</div>
+                }
+              </td>
+              <td data-label="ولي الأمر">
+                <div style="font-size: 12.5px">{{ student.guardianName }}</div>
+                <div class="muted mono" style="font-size: 12px">{{ student.guardianPhone }}</div>
+              </td>
+              <td data-label="الشهري" class="mono strong">{{ money(student.monthlyTotal) }}</td>
+              <td data-label="الحالة">
+                <span class="badge" [class]="'badge ' + statusClass(student)">{{ statusText(student) }}</span>
+              </td>
+              @if (canEdit()) {
+                <td data-label="">
+                  <div class="toolbar" style="gap: 6px; flex-wrap: nowrap">
+                    <button class="btn ghost small" type="button" (click)="$event.stopPropagation(); openEdit(student)">تعديل</button>
+                    <button class="btn ghost small" type="button" (click)="$event.stopPropagation(); askRemove(student)">حذف</button>
+                  </div>
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>
+
+@if (detailLoading()) {
+  <div class="toast">بيجيب بيانات الطالب...</div>
+}
+
+@if (selected(); as detail) {
+  <div class="drawer-overlay" (click)="closeStudent()">
+    <div class="drawer" (click)="$event.stopPropagation()">
+      <div class="drawer-head">
+        <div>
+          <h2>{{ detail.name }}</h2>
+          <p class="muted" style="font-size: 12.5px">{{ detail.grade }} · من {{ detail.joinedAt }}</p>
+        </div>
+        <div style="display: flex; gap: 8px; align-items: center">
+          @if (graduatedOf(detail.id)) {
+            <span class="badge ok">متخرج</span>
+          } @else {
+            @if (canRenew(detail.grade)) {
+              <button class="btn primary small" (click)="openRenewal({ id: detail.id, name: detail.name, grade: detail.grade })">تجديد العام الدراسي</button>
+            }
+            @if (canGraduate(detail.grade)) {
+              <button class="btn ghost small" (click)="openGraduation({ id: detail.id, name: detail.name, grade: detail.grade })">تخرّج</button>
+            }
+          }
+          <button class="btn ghost small" (click)="closeStudent()">إغلاق</button>
+        </div>
+      </div>
+
+      <div class="kv">
+        <div class="box">
+          <div class="k">ولي الأمر</div>
+          <div class="v">{{ detail.guardianName }}</div>
+        </div>
+        <div class="box">
+          <div class="k">تليفون ولي الأمر</div>
+          <div class="v mono">{{ detail.guardianPhone }}</div>
+        </div>
+        <div class="box">
+          <div class="k">نسبة الحضور</div>
+          <div class="v">{{ detail.attendance.rate }}%</div>
+        </div>
+        <div class="box">
+          <div class="k">مرات الغياب</div>
+          <div class="v">{{ num(detail.attendance.absent) }}</div>
+        </div>
+      </div>
+
+      <div>
+        <h3 style="font-size: 14px; margin-bottom: 8px">المجموعات</h3>
+        <div class="list">
+          @for (group of detail.groups; track group.groupId) {
+            <div class="list-item">
+              <div>
+                <div class="strong">{{ group.name }}</div>
+                <div class="muted" style="font-size: 12px">{{ group.teacher }} · {{ group.days }} {{ group.time }}</div>
+              </div>
+              <div class="mono strong">{{ money(group.monthlyFee) }}</div>
+            </div>
+          } @empty {
+            <div class="list-item"><div class="muted">مش مسجل في أي مجموعة</div></div>
+          }
+        </div>
+      </div>
+
+      <div>
+        <h3 style="font-size: 14px; margin-bottom: 8px">سجل الصفوف</h3>
+        <div class="list">
+          @for (period of historyOf(detail.id); track period.from) {
+            <div class="list-item">
+              <div>
+                <div class="strong">{{ period.grade }}</div>
+                <div class="muted" style="font-size: 12px">من {{ period.from }}{{ period.to ? ' إلى ' + period.to : ' · الصف الحالي' }}</div>
+              </div>
+            </div>
+          } @empty {
+            <div class="list-item"><div class="muted">لسه مفيش فترات مسجلة</div></div>
+          }
+        </div>
+      </div>
+
+      <div>
+        <h3 style="font-size: 14px; margin-bottom: 8px">الاشتراكات</h3>
+        <div class="list">
+          @for (month of detail.months; track month.month) {
+            <div class="list-item">
+              <div>
+                <div class="strong">{{ month.month.slice(0, 7) }}</div>
+                <div class="muted" style="font-size: 12px">{{ month.status }}</div>
+              </div>
+              <div style="text-align: left">
+                <div class="mono strong">{{ money(month.paid) }} / {{ money(month.amount) }}</div>
+                @if (month.remaining > 0) {
+                  <div class="muted" style="font-size: 12px">باقي {{ money(month.remaining) }}</div>
+                }
+              </div>
+            </div>
+          } @empty {
+            <div class="list-item"><div class="muted">مفيش اشتراكات مسجلة</div></div>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+}
+
+@if (editor(); as draft) {
+  <div class="overlay" (click)="closeEditor()">
+    <div class="dialog" (click)="$event.stopPropagation()">
+      <h2>{{ draft.id ? 'تعديل بيانات الطالب' : 'طالب جديد' }}</h2>
+      <p class="dialog-note">البيانات دي جوه جلسة التجربة بس، وبتتمسح لما الجلسة تنتهي.</p>
+      <div class="field">
+        <label>اسم الطالب</label>
+        <input class="input" maxlength="65" [value]="draft.name" (input)="patch('name', $any($event.target).value)" />
+      </div>
+      <div class="toolbar" style="gap: 10px">
+        <label class="field" style="flex: 1; min-width: 130px">الصف
+          <input class="input" maxlength="40" list="grades-list" [value]="draft.grade" (input)="patch('grade', $any($event.target).value)" />
+        </label>
+        <label class="field" style="flex: 1; min-width: 130px">تليفون الطالب (اختياري)
+          <input class="input mono" maxlength="20" [value]="draft.phone" (input)="patch('phone', $any($event.target).value)" />
+        </label>
+      </div>
+      <div class="toolbar" style="gap: 10px">
+        <label class="field" style="flex: 1; min-width: 130px">اسم ولي الأمر
+          <input class="input" maxlength="65" [value]="draft.guardianName" (input)="patch('guardianName', $any($event.target).value)" />
+        </label>
+        <label class="field" style="flex: 1; min-width: 130px">تليفون ولي الأمر
+          <input class="input mono" maxlength="15" [value]="draft.guardianPhone" (input)="patch('guardianPhone', $any($event.target).value)" />
+        </label>
+      </div>
+      <label class="chip" style="align-self: flex-start">
+        <input type="checkbox" [checked]="draft.active" (change)="patch('active', $any($event.target).checked)" /> الطالب نشط
+      </label>
+      @if (error()) { <p class="badge bad" style="align-self: flex-start">{{ error() }}</p> }
+      <div class="dialog-actions">
+        <button class="btn ghost" type="button" (click)="closeEditor()">إلغاء</button>
+        <button class="btn primary" type="button" [disabled]="saving() || !draft.name.trim()" (click)="save()">
+          {{ saving() ? 'بيحفظ...' : (draft.id ? 'حفظ التعديل' : 'إضافة الطالب') }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (graduation(); as draft) {
+  <div class="overlay" (click)="closeGraduation()">
+    <div class="dialog" (click)="$event.stopPropagation()">
+      <h2>تخرّج · {{ draft.name }}</h2>
+      <p class="dialog-note">
+        الطالب في {{ draft.grade }}، آخر صف في السنتر. التخرج بيقفل فترة الصف الحالي وبيوقف تسجيله، وبيسيب كل سجل الصفوف
+        والاشتراكات والحضور زي ما هو. الخطوة مش بتمسح أي حاجة.
+      </p>
+      <label class="field">تاريخ التخرج
+        <input class="input mono" type="date" [value]="draft.date" (change)="patchGraduation('date', $any($event.target).value)" />
+      </label>
+      @if (error()) { <p class="badge bad" style="align-self: flex-start">{{ error() }}</p> }
+      <div class="dialog-actions">
+        <button class="btn ghost" type="button" (click)="closeGraduation()">إلغاء</button>
+        <button class="btn primary" type="button" [disabled]="saving() || !draft.date" (click)="saveGraduation()">
+          {{ saving() ? 'بيسجل...' : 'سجّل التخرج' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (renewal(); as draft) {
+  <div class="overlay" (click)="closeRenewal()">
+    <div class="dialog" (click)="$event.stopPropagation()">
+      <h2>تجديد العام الدراسي · {{ draft.name }}</h2>
+      <p class="dialog-note">
+        الصف الحالي {{ draft.current }}. التسجيل الجديد بيفتح فترة جديدة للطالب وبيحتفظ بكل الفترات القديمة والاشتراكات والحضور
+        زي ما هي. اختار نفس الصف لو الطالب بيعيد السنة.
+      </p>
+      <label class="field">الصف الجديد
+        <select class="input" [value]="draft.grade" (change)="patchRenewal('grade', $any($event.target).value)">
+          @for (grade of ladder(); track grade) {
+            <option [value]="grade" [selected]="grade === draft.grade">{{ grade }}</option>
+          }
+        </select>
+      </label>
+      <label class="field">تاريخ التسجيل
+        <input class="input mono" type="date" [value]="draft.date" (change)="patchRenewal('date', $any($event.target).value)" />
+      </label>
+      @if (error()) { <p class="badge bad" style="align-self: flex-start">{{ error() }}</p> }
+      <div class="dialog-actions">
+        <button class="btn ghost" type="button" (click)="closeRenewal()">إلغاء</button>
+        <button class="btn primary" type="button" [disabled]="saving() || !draft.grade" (click)="saveRenewal()">
+          {{ saving() ? 'بيسجل...' : 'سجّل العام الجديد' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<datalist id="grades-list">
+  @for (grade of grades(); track grade) { <option [value]="grade"></option> }
+</datalist>
+
+@if (removing(); as student) {
+  <div class="overlay" (click)="closeRemove()">
+    <div class="dialog" (click)="$event.stopPropagation()">
+      <h2>مسح {{ student.name }}؟</h2>
+      <p class="dialog-note">هيتشال من المجموعات واشتراكاته وحضوره في جلسة التجربة. الخطوة دي مش بترجع.</p>
+      <div class="dialog-actions">
+        <button class="btn ghost" type="button" (click)="closeRemove()">إلغاء</button>
+        <button class="btn primary" type="button" [disabled]="saving()" (click)="confirmRemove()">
+          {{ saving() ? 'بيمسح...' : 'امسح الطالب' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

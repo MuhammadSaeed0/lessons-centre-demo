@@ -1,0 +1,246 @@
+<div class="stats">
+  <div class="stat brand">
+    <div class="label">عدد المجموعات</div>
+    <div class="value">{{ num(groups().length) }}</div>
+  </div>
+  <div class="stat">
+    <div class="label">اشتراكات الطلبة في المجموعات</div>
+    <div class="value">{{ num(studentsTotal()) }}</div>
+  </div>
+  <div class="stat">
+    <div class="label">المدرسين</div>
+    <div class="value">{{ num(teacherCount()) }}</div>
+  </div>
+  <div class="stat ok">
+    <div class="label">الدخل الشهري المتوقع</div>
+    <div class="value small">{{ money(feesTotal()) }}</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <div>
+      <h2>المجموعات</h2>
+      <p>كل مجموعة بمدرسها ومواعيدها واشتراكها{{ canEdit() ? '. تقدر تضيف أو تعدّل أو تسجل طلبة' : '' }}</p>
+    </div>
+    @if (canEdit()) {
+      <button class="btn primary" type="button" (click)="openNew()">+ مجموعة جديدة</button>
+    }
+  </div>
+
+  @if (loading()) {
+    <div class="empty">بيحمّل المجموعات...</div>
+  } @else {
+    <div class="grid-cards">
+      @for (group of groups(); track group.id) {
+        <div class="group-card">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px">
+            <div>
+              <div class="title">{{ group.name }}</div>
+              <div class="muted" style="font-size: 12.5px">{{ group.grade }}</div>
+            </div>
+            <span class="badge neutral">{{ group.subject }}</span>
+          </div>
+
+          <div class="group-meta">
+            <span>{{ group.teacher }}</span>
+            <span>{{ group.days }} · {{ group.time }}</span>
+            @if (group.room) {
+              <span>{{ group.room }}</span>
+            }
+          </div>
+
+          <div class="group-foot">
+            <div>
+              <div class="muted" style="font-size: 11.5px">عدد الطلاب</div>
+              <div class="strong">{{ num(group.studentCount) }} طالب</div>
+            </div>
+            <div style="text-align: left">
+              <div class="muted" style="font-size: 11.5px">الشهري</div>
+              <div class="fee">{{ money(group.monthlyFee) }}</div>
+            </div>
+          </div>
+
+          @if (canEdit()) {
+            <div class="toolbar" style="gap: 6px">
+              <button class="btn ghost small" type="button" (click)="openEdit(group)">تعديل</button>
+              <button class="btn ghost small" type="button" (click)="openRoster(group)">الطلبة</button>
+              <button class="btn ghost small" type="button" (click)="askRemove(group)">حذف</button>
+            </div>
+          }
+        </div>
+      } @empty {
+        <div class="empty">مفيش مجموعات لسه. ابدأ بإضافة مجموعة.</div>
+      }
+    </div>
+  }
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <div>
+      <h2>المدرسين</h2>
+      <p>كل مدرس والمجموعات اللي عليه{{ canTeachers() ? '، وتقدر تضيف مدرس جديد' : '' }}</p>
+    </div>
+    @if (canTeachers()) {
+      <button class="btn primary" type="button" (click)="openNewTeacher()">+ مدرس جديد</button>
+    }
+  </div>
+
+  @if (teachers().length === 0) {
+    <div class="empty">مفيش مدرسين معروضين في الجلسة دي</div>
+  } @else {
+    <div class="list">
+      @for (teacher of teachers(); track teacher.id) {
+        <div class="list-item">
+          <div>
+            <div class="strong">{{ teacher.name }}</div>
+            <div class="muted" style="font-size: 12px">
+              {{ teacher.specialty || 'بدون تخصص' }} · {{ teacher.groupCount }} مجموعة
+              @if (teacher.phone) { · {{ teacher.phone }} }
+            </div>
+          </div>
+          @if (canTeachers()) {
+            <button class="btn ghost small" type="button" (click)="openEditTeacher(teacher)">تعديل</button>
+          }
+        </div>
+      }
+    </div>
+  }
+</div>
+
+@if (editor(); as draft) {
+  <div class="overlay" (click)="closeEditor()">
+    <div class="dialog" (click)="$event.stopPropagation()">
+      <h2>{{ draft.id ? 'تعديل المجموعة' : 'مجموعة جديدة' }}</h2>
+      <p class="dialog-note">التغييرات جوه جلسة التجربة بس.</p>
+      <label class="field">اسم المجموعة
+        <input class="input" maxlength="65" [value]="draft.name" (input)="patch('name', $any($event.target).value)" />
+      </label>
+      <div class="toolbar" style="gap: 10px">
+        <label class="field" style="flex: 1; min-width: 120px">المادة
+          <input class="input" maxlength="40" list="subjects-list" [value]="draft.subject" (input)="patch('subject', $any($event.target).value)" />
+        </label>
+        <label class="field" style="flex: 1; min-width: 120px">الصف
+          <input class="input" maxlength="40" list="grades-list" [value]="draft.grade" (input)="patch('grade', $any($event.target).value)" />
+        </label>
+      </div>
+      <label class="field">المدرس
+        <select class="input" [value]="draft.teacherId" (change)="patch('teacherId', +$any($event.target).value)">
+          @for (teacher of teachers(); track teacher.id) {
+            <option [value]="teacher.id">{{ teacher.name }}{{ teacher.specialty ? ' · ' + teacher.specialty : '' }}</option>
+          }
+        </select>
+      </label>
+      <div class="toolbar" style="gap: 10px">
+        <label class="field" style="flex: 1; min-width: 110px">الاشتراك الشهري
+          <input class="input mono" type="number" min="0" step="5" [value]="draft.fee" (input)="patch('fee', +$any($event.target).value)" />
+        </label>
+        <label class="field" style="flex: 1; min-width: 110px">القاعة
+          <input class="input" maxlength="30" [value]="draft.room" (input)="patch('room', $any($event.target).value)" />
+        </label>
+      </div>
+      <div class="toolbar" style="gap: 10px">
+        <label class="field" style="flex: 1; min-width: 120px">الأيام
+          <input class="input" maxlength="60" placeholder="مثال: الأحد والثلاثاء" [value]="draft.days" (input)="patch('days', $any($event.target).value)" />
+        </label>
+        <label class="field" style="flex: 1; min-width: 110px">الميعاد
+          <input class="input" maxlength="40" placeholder="مثال: 5:00 م" [value]="draft.time" (input)="patch('time', $any($event.target).value)" />
+        </label>
+      </div>
+      @if (error()) { <p class="badge bad" style="align-self: flex-start">{{ error() }}</p> }
+      <div class="dialog-actions">
+        <button class="btn ghost" type="button" (click)="closeEditor()">إلغاء</button>
+        <button class="btn primary" type="button" [disabled]="saving() || !draft.name.trim()" (click)="save()">
+          {{ saving() ? 'بيحفظ...' : (draft.id ? 'حفظ التعديل' : 'إضافة المجموعة') }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (teacherEditor(); as draft) {
+  <div class="overlay" (click)="closeTeacherEditor()">
+    <div class="dialog" (click)="$event.stopPropagation()">
+      <h2>{{ draft.id ? 'تعديل المدرس' : 'مدرس جديد' }}</h2>
+      <label class="field">اسم المدرس
+        <input class="input" maxlength="65" [value]="draft.name" (input)="patchTeacher('name', $any($event.target).value)" />
+      </label>
+      <div class="toolbar" style="gap: 10px">
+        <label class="field" style="flex: 1; min-width: 120px">التخصص
+          <input class="input" maxlength="60" [value]="draft.specialty" (input)="patchTeacher('specialty', $any($event.target).value)" />
+        </label>
+        <label class="field" style="flex: 1; min-width: 120px">التليفون
+          <input class="input mono" maxlength="15" [value]="draft.phone" (input)="patchTeacher('phone', $any($event.target).value)" />
+        </label>
+      </div>
+      @if (error()) { <p class="badge bad" style="align-self: flex-start">{{ error() }}</p> }
+      <div class="dialog-actions">
+        <button class="btn ghost" type="button" (click)="closeTeacherEditor()">إلغاء</button>
+        <button class="btn primary" type="button" [disabled]="saving() || !draft.name.trim()" (click)="saveTeacher()">
+          {{ saving() ? 'بيحفظ...' : (draft.id ? 'حفظ التعديل' : 'إضافة المدرس') }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (roster(); as group) {
+  <div class="overlay" (click)="closeRoster()">
+    <div class="dialog" (click)="$event.stopPropagation()">
+      <h2>طلبة {{ group.name }}</h2>
+      <p class="dialog-note">سجّل أو شيل طلبة من المجموعة. القايمة بتعرض طلبة صف المجموعة ({{ group.grade }}) بس. التسجيل بيغيّر الاشتراك الشهري المتوقع للطالب.</p>
+      @if (candidates().length) {
+        <div class="toolbar">
+          <select class="input" style="flex: 1; min-width: 160px" [value]="rosterPick()" (change)="rosterPick.set(+$any($event.target).value)">
+            <option [value]="0">اختار طالب</option>
+            @for (student of candidates(); track student.id) {
+              <option [value]="student.id">{{ student.name }} · {{ student.grade }}</option>
+            }
+          </select>
+          <button class="btn primary" type="button" [disabled]="saving() || !rosterPick()" (click)="addToRoster()">ضيف للمجموعة</button>
+        </div>
+      } @else {
+        <p class="muted" style="font-size: 12.5px; margin: 2px 2px 0">مفيش طلبة متاحين في صف المجموعة دلوقتي. سجّل طالب جديد من صفحة الطلاب أو غيّر صف المجموعة.</p>
+      }
+      <div class="list" style="max-height: 320px; overflow-y: auto">
+        @for (student of group.students ?? []; track student.id) {
+          <div class="list-item">
+            <div>
+              <div class="strong">{{ student.name }}</div>
+              <div class="muted mono" style="font-size: 12px">{{ student.guardianPhone }}</div>
+            </div>
+            <button class="btn ghost small" type="button" [disabled]="saving()" (click)="removeFromRoster(student.id)">شيل</button>
+          </div>
+        } @empty {
+          <div class="list-item"><div class="muted">مفيش طلبة في المجموعة دي لسه</div></div>
+        }
+      </div>
+      <div class="dialog-actions">
+        <button class="btn ghost" type="button" (click)="closeRoster()">تم</button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (removing(); as group) {
+  <div class="overlay" (click)="removing.set(null)">
+    <div class="dialog" (click)="$event.stopPropagation()">
+      <h2>مسح {{ group.name }}؟</h2>
+      <p class="dialog-note">هتتشال المجموعة وتسجيلات الطلبة فيها من جلسة التجربة. الخطوة دي مش بترجع.</p>
+      <div class="dialog-actions">
+        <button class="btn ghost" type="button" (click)="removing.set(null)">إلغاء</button>
+        <button class="btn primary" type="button" [disabled]="saving()" (click)="confirmRemove()">
+          {{ saving() ? 'بيمسح...' : 'امسح المجموعة' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<datalist id="grades-list">
+  @for (grade of grades(); track grade) { <option [value]="grade"></option> }
+</datalist>
+<datalist id="subjects-list">
+  @for (subject of subjects(); track subject) { <option [value]="subject"></option> }
+</datalist>

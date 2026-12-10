@@ -1,0 +1,173 @@
+@if (home()) {
+  <router-outlet />
+} @else {
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand-box">
+      <div class="brand-logo">{{ initials() }}</div>
+      <div class="brand-text">
+        <div class="brand-name">{{ brand.name() }}</div>
+        <div class="brand-sub">نظام إدارة السنتر</div>
+      </div>
+    </div>
+
+    <nav class="side-nav">
+      <a class="side-link" routerLink="/">↗ صفحة محمد سعيد</a>
+      @for (item of visibleNav(); track item.path) {
+        <a
+          class="side-link"
+          [routerLink]="'/' + item.path"
+          routerLinkActive="active"
+          [routerLinkActiveOptions]="{ exact: false }"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path [attr.d]="item.icon" />
+          </svg>
+          <span>{{ item.label }}</span>
+        </a>
+      }
+    </nav>
+
+    <div class="side-foot">
+      <button class="brand-btn" type="button" (click)="openSetup()">
+        <span class="dot"></span>
+        {{ isPractice() ? 'تخصيص العرض' : 'جرّب الديمو' }}
+      </button>
+      <p class="side-hint">
+        {{ isPractice() ? 'جلسة تجربة خاصة بيك · بتتمسح بعد ٣٠ دقيقة' : 'نسخة تجريبية ببيانات وهمية' }}
+      </p>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-text">
+        <h1>{{ pageTitle() }}</h1>
+        <p>{{ brand.name() }} · {{ todayText }}</p>
+        @if (isPractice()) {
+          <span class="badge ok">جلسة تجربة · {{ roleLabel() }}</span>
+        } @else {
+          <small class="muted">بيانات وهمية · للقراءة فقط</small>
+        }
+        <a class="demo-home" routerLink="/">الصفحة الرئيسية</a>
+      </div>
+      <div class="toolbar">
+        @if (isPractice()) {
+          <button class="btn ghost" type="button" (click)="openSetup()">تخصيص</button>
+          <button class="btn ghost" type="button" (click)="leaveSession()">إنهاء الجلسة</button>
+        } @else {
+          <button class="btn primary" type="button" (click)="openSetup()">جرّب الديمو</button>
+        }
+      </div>
+    </header>
+
+    @if (brand.error()) {
+      <div class="banner error">{{ brand.error() }}</div>
+    }
+
+    @if (!isPractice()) {
+      <div class="banner info">
+        اللي بتشوفه دلوقتي نموذج للقراءة فقط. اضغط «جرّب الديمو» وتقدر تعدّل وتضيف وتجرّب التخصيص في نفس الشاشات، والتغييرات بتخصك لوحدك.
+      </div>
+    }
+
+    <main class="content">
+      <router-outlet />
+    </main>
+  </div>
+
+  <nav class="tabbar">
+    @for (item of visibleNav(); track item.path) {
+      <a class="tab" [routerLink]="'/' + item.path" routerLinkActive="active">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path [attr.d]="item.icon" />
+        </svg>
+        <span>{{ item.label }}</span>
+      </a>
+    }
+  </nav>
+</div>
+
+@if (setupOpen()) {
+  <div class="overlay" (click)="closeSetup()">
+    <div class="dialog setup" (click)="$event.stopPropagation()">
+      <h2>{{ isPractice() ? 'تخصيص العرض' : 'ابدأ الديمو على مقاسك' }}</h2>
+      <p class="dialog-note">
+        @if (isPractice()) {
+          التغييرات بتتطبق على نفس الجلسة، فالتعديلات اللي عملتها بتفضل موجودة.
+        } @else {
+          اسم السنتر والصفحات والشكل. التغييرات بتخصك لوحدك ومش بتأثر على أي زائر تاني.
+        }
+      </p>
+
+      <label class="field">اسم السنتر
+        <input
+          class="input"
+          maxlength="60"
+          placeholder="مثال: سنتر المستقبل"
+          [value]="setupName()"
+          (input)="setupName.set($any($event.target).value)"
+        />
+      </label>
+
+      <div>
+        <div class="field"><label>الصفحات اللي تظهرلك</label></div>
+        <div class="toolbar" style="margin-top: 6px">
+          @for (page of pageOptions; track page.key) {
+            <button type="button" class="chip" [class.active]="setupPages().includes(page.key)" (click)="togglePage(page.key)">
+              {{ page.label }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <div>
+        <div class="field"><label>الخصائص اللي تظهرلك</label></div>
+        <div class="toolbar" style="margin-top: 6px">
+          @for (flag of flagOptions; track flag.key) {
+            <button type="button" class="chip" [class.active]="setupFlags().includes(flag.key)" (click)="toggleFlag(flag.key)">
+              {{ flag.label }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <div>
+        <div class="field"><label>الشكل (ثيم)</label></div>
+        <div class="toolbar" style="margin-top: 6px">
+          @for (option of theme.themes; track option.key) {
+            <button
+              type="button"
+              class="chip theme-chip"
+              [class.active]="setupTheme() === option.key"
+              (click)="pickTheme(option.key)"
+            >
+              <span class="swatch" [class.square]="option.shape === 'square'" [class.pill]="option.shape === 'pill'" [style.background]="option.swatch"></span>
+              {{ option.label }}
+            </button>
+          }
+        </div>
+      </div>
+
+      @if (setupError()) {
+        <p class="badge bad" style="align-self: flex-start">{{ setupError() }}</p>
+      }
+
+      <div class="dialog-actions" style="flex-wrap: wrap">
+        @if (!isPractice()) {
+          <button class="btn" type="button" [disabled]="setupBusy()" (click)="quickStart()">ابدأ بسرعة</button>
+        }
+        <button class="btn ghost" type="button" (click)="closeSetup()">إلغاء</button>
+        <button class="btn primary" type="button" [disabled]="setupBusy()" (click)="saveSetup()">
+          {{ setupBusy() ? 'بيجهز...' : (isPractice() ? 'حفظ التخصيص' : 'ابدأ الديمو') }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (toast.message()) {
+  <div class="toast">{{ toast.message() }}</div>
+}
+
+}

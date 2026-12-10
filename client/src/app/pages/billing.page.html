@@ -1,0 +1,136 @@
+<div class="card">
+  <div class="toolbar" style="justify-content: space-between">
+    <div class="toolbar">
+      <button class="btn ghost" type="button" (click)="shift(-1)">‹ الشهر اللي فات</button>
+      <div class="strong" style="min-width: 130px; text-align: center">{{ monthLabel(month()) }}</div>
+      <button class="btn ghost" type="button" (click)="shift(1)">الشهر اللي جاي ›</button>
+    </div>
+    @if (canEdit()) { <button class="btn" type="button" (click)="generate()">توليد اشتراكات الشهر</button> }
+  </div>
+</div>
+
+@if (loading()) {
+  <div class="card empty">بيحمّل الاشتراكات...</div>
+} @else {
+  @if (data(); as d) {
+  <div class="stats">
+    <div class="stat brand">
+      <div class="label">المطلوب</div>
+      <div class="value small">{{ money(d.expected) }}</div>
+    </div>
+    <div class="stat ok">
+      <div class="label">المحصّل</div>
+      <div class="value small">{{ money(d.collected) }}</div>
+    </div>
+    <div class="stat danger">
+      <div class="label">المتأخر</div>
+      <div class="value small">{{ money(d.outstanding) }}</div>
+    </div>
+    <div class="stat">
+      <div class="label">نسبة التحصيل</div>
+      <div class="value">{{ collectionRate() }}%</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h2>اشتراكات {{ monthLabel(month()) }}</h2>
+        <p>{{ num(d.paidCount) }} مدفوع · {{ num(d.partialCount) }} جزئي · {{ num(d.unpaidCount) }} غير مدفوع</p>
+      </div>
+    </div>
+
+    @if (d.rows.length === 0) {
+      <div class="empty">مفيش اشتراكات متولدة للشهر ده</div>
+    } @else {
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>الطالب</th>
+              <th>المجموعات</th>
+              <th>المطلوب</th>
+              <th>المدفوع</th>
+              <th>الباقي</th>
+              <th>الحالة</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of d.rows; track row.id) {
+              <tr>
+                <td data-label="الطالب">
+                  <div class="strong">{{ row.student }}</div>
+                  <div class="muted" style="font-size: 12px">{{ row.grade }}</div>
+                </td>
+                <td data-label="المجموعات">
+                  <span style="font-size: 12.5px">{{ row.groups.join(' · ') }}</span>
+                </td>
+                <td data-label="المطلوب" class="mono">{{ money(row.amount - row.discount) }}</td>
+                <td data-label="المدفوع" class="mono">{{ money(row.paid) }}</td>
+                <td data-label="الباقي" class="mono strong">{{ money(row.remaining) }}</td>
+                <td data-label="الحالة">
+                  <span class="badge" [class]="'badge ' + statusClass(row)">{{ row.status }}</span>
+                </td>
+                <td data-label="">
+                  @if (row.remaining > 0 && canEdit()) {
+                    <button class="btn primary small" type="button" (click)="openPay(row)">سجّل دفع</button>
+                  } @else {
+                    <span class="muted" style="font-size: 12px">{{ row.remaining === 0 ? "مكتمل" : "" }}</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+
+    @if (recentPayments().length > 0) {
+      <div style="margin-top: 18px">
+        <h3 style="font-size: 14px; margin-bottom: 8px">آخر الدفعات المسجلة</h3>
+        <div class="list">
+          @for (payment of recentPayments(); track payment.id) {
+            <div class="list-item">
+              <div>
+                <div class="strong">{{ payment.student }}</div>
+                <div class="muted" style="font-size: 12px">{{ payment.method }} · {{ payment.paidOn }}</div>
+              </div>
+              <div class="mono strong">{{ money(payment.amount) }}</div>
+            </div>
+          }
+        </div>
+      </div>
+    }
+  }
+}
+
+@if (paying(); as row) {
+  <div class="overlay" (click)="closePay()">
+    <div class="dialog" (click)="$event.stopPropagation()">
+      <h2>تسجيل دفعة</h2>
+      <p class="dialog-note">
+        {{ row.student }} · الباقي عليه {{ money(row.remaining) }}
+      </p>
+      <div class="field">
+        <label>المبلغ</label>
+        <input class="input" type="number" min="1" [max]="row.remaining" [value]="payAmount()" (input)="onAmount($event)" />
+      </div>
+      <div class="field">
+        <label>طريقة الدفع</label>
+        <select class="input" [value]="payMethod()" (change)="onMethod($event)">
+          <option value="Cash">كاش</option>
+          <option value="Wallet">محفظة إلكترونية</option>
+          <option value="Bank">تحويل بنكي</option>
+        </select>
+      </div>
+      <div class="dialog-actions">
+        <button class="btn ghost" type="button" (click)="closePay()">إلغاء</button>
+        <button class="btn primary" type="button" [disabled]="paySaving() || payAmount() <= 0" (click)="confirmPay()">
+          {{ paySaving() ? 'بيسجل...' : 'تسجيل الدفعة' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

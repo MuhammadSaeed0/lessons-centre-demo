@@ -1,0 +1,88 @@
+<div class="card">
+  <div class="toolbar" style="align-items: flex-end">
+    <div class="field" style="min-width: 220px; flex: 1">
+      <label>المجموعة</label>
+      <select class="input" [value]="groupId() ?? ''" (change)="onGroupChange($event)">
+        @for (group of groups(); track group.id) {
+          <option [value]="group.id">{{ group.name }} · {{ group.days }}</option>
+        }
+      </select>
+    </div>
+    <div class="field" style="min-width: 170px">
+      <label>تاريخ الحصة</label>
+      <input class="input" type="date" [value]="date()" (change)="onDateChange($event)" />
+    </div>
+    @if (recentDates().length > 0) {
+      <label class="field" style="min-width: 170px">الحصص المسجّلة
+        <select class="input" [value]="recentDates().includes(date()) ? date() : ''" (change)="onDateChange($event)">
+          @if (!recentDates().includes(date())) { <option value="" disabled>اختار حصة مسجّلة</option> }
+          @for (day of recentDates(); track day) { <option [value]="day">{{ dayLabel(day) }} {{ day.slice(0, 4) }}</option> }
+        </select>
+      </label>
+    }
+    @if (canEdit()) {
+    <button class="btn ghost" type="button" (click)="markAllPresent()">الكل حاضر</button>
+    <button class="btn primary" type="button" [disabled]="saving() || rows().length === 0" (click)="save()">
+      {{ saving() ? 'بيحفظ...' : 'حفظ الحضور' }}
+    </button>
+    }
+  </div>
+</div>
+
+<div class="stats">
+  <div class="stat ok">
+    <div class="label">حاضر</div>
+    <div class="value">{{ num(counts().present) }}</div>
+  </div>
+  <div class="stat danger">
+    <div class="label">غايب</div>
+    <div class="value">{{ num(counts().absent) }}</div>
+  </div>
+  <div class="stat">
+    <div class="label">متأخر</div>
+    <div class="value">{{ num(counts().late) }}</div>
+  </div>
+  <div class="stat">
+    <div class="label">بإذن</div>
+    <div class="value">{{ num(counts().excused) }}</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <div>
+      <h2>حضور {{ dayLabel(date()) }}</h2>
+      <p>{{ canEdit() ? 'اختار حالة كل طالب وبعدها احفظ' : 'اختار المجموعة والتاريخ علشان تشوف كشف الحضور' }}</p>
+    </div>
+    <span class="badge neutral">{{ num(counts().total) }} طالب</span>
+  </div>
+
+  @if (loading()) {
+    <div class="empty">بيحمّل كشف الحضور...</div>
+  } @else if (rows().length === 0) {
+    <div class="empty">مفيش طلبة مسجلين في المجموعة في التاريخ ده</div>
+  } @else {
+    @for (row of rows(); track row.studentId) {
+      <div class="att-row">
+        <div>
+          <div class="att-name">{{ row.name }}</div>
+          <div class="att-phone">{{ row.guardianPhone }}</div>
+          @if (!row.status) { <small class="muted">مفيش تسجيل للحصة دي</small> }
+        </div>
+        <div class="segmented">
+          @for (status of statuses; track status.value) {
+            <button
+              type="button"
+              [class]="status.css + (row.status === status.value ? ' on ' + status.css : '')"
+              [class.on]="row.status === status.value"
+              [disabled]="!canEdit()"
+              (click)="setStatus(row.studentId, status.value)"
+            >
+              {{ status.label }}
+            </button>
+          }
+        </div>
+      </div>
+    }
+  }
+</div>

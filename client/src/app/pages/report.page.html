@@ -1,0 +1,182 @@
+<div class="card no-print">
+  <div class="toolbar" style="justify-content: space-between">
+    <div class="toolbar">
+      <button class="btn ghost" type="button" (click)="shift(-1)">‹ الشهر اللي فات</button>
+      <div class="strong" style="min-width: 130px; text-align: center">{{ monthLabel(month()) }}</div>
+      <button class="btn ghost" type="button" (click)="shift(1)">الشهر اللي جاي ›</button>
+    </div>
+    <button class="btn primary" type="button" (click)="print()">طباعة / PDF</button>
+  </div>
+</div>
+
+@if (loading()) {
+  <div class="card empty">بيجهّز التقرير...</div>
+} @else {
+  @if (report(); as r) {
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h2>تقرير {{ monthLabel(month()) }} · {{ brand.name() }}</h2>
+        <p>ملخص الشهر: الفلوس، الحضور، وأداء كل مجموعة</p>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat brand">
+        <div class="label">المطلوب</div>
+        <div class="value small">{{ money(r.expected) }}</div>
+      </div>
+      <div class="stat ok">
+        <div class="label">المحصّل</div>
+        <div class="value small">{{ money(r.collected) }}</div>
+      </div>
+      <div class="stat danger">
+        <div class="label">المتأخر</div>
+        <div class="value small">{{ money(r.outstanding) }}</div>
+      </div>
+      <div class="stat">
+        <div class="label">نسبة التحصيل</div>
+        <div class="value">{{ r.collectionRate }}%</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h2>الحضور</h2>
+        <p>{{ num(r.attendance.sessions) }} حصة · {{ num(r.attendance.records) }} تسجيل حضور</p>
+      </div>
+      <span class="badge ok">نسبة الحضور {{ r.attendance.rate }}%</span>
+    </div>
+
+    <div class="stats">
+      <div class="stat ok">
+        <div class="label">حاضر</div>
+        <div class="value">{{ num(r.attendance.present) }}</div>
+      </div>
+      <div class="stat danger">
+        <div class="label">غايب</div>
+        <div class="value">{{ num(r.attendance.absent) }}</div>
+      </div>
+      <div class="stat">
+        <div class="label">متأخر</div>
+        <div class="value">{{ num(r.attendance.late) }}</div>
+      </div>
+      <div class="stat">
+        <div class="label">بإذن</div>
+        <div class="value">{{ num(r.attendance.excused) }}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h2>أداء المجموعات</h2>
+        <p>{{ num(r.activeGroups) }} مجموعة نشطة · {{ num(r.studentsCount) }} اشتراك</p>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>المجموعة</th>
+            <th>المدرس</th>
+            <th>طلاب</th>
+            <th>مطلوب</th>
+            <th>محصّل</th>
+            <th>متأخر</th>
+            <th>حضور</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (group of r.byGroup; track group.groupId) {
+            <tr>
+              <td data-label="المجموعة" class="strong">{{ group.name }}</td>
+              <td data-label="المدرس">{{ group.teacher }}</td>
+              <td data-label="طلاب" class="mono">{{ num(group.students) }}</td>
+              <td data-label="مطلوب" class="mono">{{ money(group.expected) }}</td>
+              <td data-label="محصّل" class="mono">{{ money(group.collected) }}</td>
+              <td data-label="متأخر" class="mono">{{ money(group.outstanding) }}</td>
+              <td data-label="حضور">
+                <span class="badge" [class]="group.attendanceRate >= 85 ? 'badge ok' : group.attendanceRate >= 70 ? 'badge warn' : 'badge bad'">
+                  {{ group.attendanceRate }}%
+                </span>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px">
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2>أكتر طلبة بيغيبوا</h2>
+          <p>دول أول ناس تتصل بيهم</p>
+        </div>
+      </div>
+      @if (r.topAbsentees.length === 0) {
+        <div class="empty">مفيش غياب الشهر ده</div>
+      } @else {
+        <div class="list">
+          @for (student of r.topAbsentees; track student.studentId) {
+            <div class="list-item">
+              <div>
+                <div class="strong">{{ student.student }}</div>
+                <div class="muted" style="font-size: 12px">{{ student.group }} · {{ student.guardianPhone }}</div>
+              </div>
+              <div class="mono strong">{{ num(student.absences) }} غياب</div>
+            </div>
+          }
+        </div>
+      }
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2>التحصيل حسب طريقة الدفع</h2>
+          <p>الدفعات المسجّلة لاشتراكات الشهر ده</p>
+        </div>
+      </div>
+      @if (r.byMethod.length === 0) {
+        <div class="empty">مفيش دفعات الشهر ده</div>
+      } @else {
+        <div class="list">
+          @for (method of r.byMethod; track method.method) {
+            <div class="list-item">
+              <div class="strong">{{ method.method }}</div>
+              <div class="mono strong">{{ money(method.total) }}</div>
+            </div>
+          }
+        </div>
+      }
+    </div>
+  </div>
+
+  <div class="card no-print">
+    <div class="card-head">
+      <div>
+        <h2>إيه اللي ممكن يتضاف للسنتر</h2>
+        <p>شوف أمثلة للفئات دي في مساحة التجربة. مفيش إرسال أو تحصيل حقيقي.</p>
+      </div>
+    </div>
+    <div class="grid-cards">
+      @for (feature of brand.centre()?.features ?? []; track feature.key) {
+        <div class="group-card">
+          <div style="display: flex; justify-content: space-between; gap: 8px; align-items: flex-start">
+            <div class="title" style="font-size: 14px">{{ feature.label }}</div>
+            <span class="badge" [class]="feature.enabled ? 'badge ok' : 'badge neutral'">
+              {{ 'إضافة مقترحة' }}
+            </span>
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+  }
+}

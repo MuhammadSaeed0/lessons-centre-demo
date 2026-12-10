@@ -1,0 +1,43 @@
+<div class="landing" id="top">
+  <header class="landing-head wrap">
+    <a class="identity" href="#top"><span aria-hidden="true">م</span> محمد سعيد</a>
+    <a class="head-link" href="#features">إيه اللي في الديمو؟</a>
+  </header>
+  <main>
+    <section class="hero wrap">
+      <div>
+        <p class="eyebrow"><i></i> مطوّر مواقع وأنظمة إدارة</p>
+        <h1>موقع ونظام إدارة<br>على مقاس شغلك</h1>
+        <p class="lead">أنا محمد سعيد. بعمل مواقع وأنظمة إدارة حسب احتياج شغلك. لو بتدير سنتر دروس، جرّب نموذج يجمع الطلاب والحضور والاشتراكات في مكان واحد.</p>
+        <div class="cta-row"><a class="action primary-action" routerLink="/students" [queryParams]="{ welcome: 1 }">جرّب الديمو <span aria-hidden="true">←</span></a><a class="action secondary-action" href="#custom" (click)="showAddons($event)">إيه اللي ممكن نضيفه؟</a></div>
+        <p class="fine">كل البيانات وهمية. اضغط «جرّب الديمو» وتختار اسم السنتر والصفحات والشكل، والتعديلات بتخصك لوحدك.</p>
+      </div>
+      <figure class="hero-preview">
+        <div class="window-top"><span>معاينة نظام السنتر</span><span class="live-label">نموذج تفاعلي</span></div>
+        <a routerLink="/report" class="preview-image" aria-label="افتح تقرير الشهر في الديمو"><img src="sample-report.webp" alt="شاشة تقرير الشهر وفيها المطلوب والمحصّل ونسبة الحضور" width="900" height="520"></a>
+        <figcaption>من تقرير الشهر في الديمو</figcaption>
+      </figure>
+    </section>
+    <section class="feature-band" id="features"><div class="wrap section">
+      <p class="eyebrow"><i></i> جولة سريعة</p>
+      <h2>إيه اللي هتشوفه في الديمو؟</h2>
+      <div class="example-grid">
+        @for (card of examples; track card.id) {
+          <a class="example" [routerLink]="'/' + card.id">
+            <img [src]="card.image" [alt]="'لقطة من الديمو: ' + card.label" loading="lazy" width="900" height="520">
+            <div><h3>{{ card.label }} <span aria-hidden="true">↗</span></h3><p>{{ card.text }}</p></div>
+          </a>
+        }
+      </div>
+    </div></section>
+    <section class="wrap section custom" id="custom">
+      <div><p class="eyebrow"><i></i> حسب احتياجك</p><h2>إيه اللي ممكن نضيفه؟</h2><p>نبدأ بالأساسيات، وبعدها نحدد سوا اللي محتاجه شغلك. تقدر تجرّب الإضافات دي من جوه الديمو نفسه، وتختار اللي يظهرلك. واتساب والدفع هنا محاكاة فقط، من غير إرسال رسائل أو تحصيل فلوس.</p></div>
+      <ul><li>تنبيهات واتساب لأولياء الأمور</li><li>بوابة ولي الأمر</li><li>امتحانات ودرجات</li><li>إدارة أكتر من فرع</li></ul>
+    </section>
+  </main>
+  <footer class="wrap landing-footer">
+    <div><strong>محمد سعيد</strong><p>تصميم وتطوير مواقع وأنظمة إدارة</p></div>
+    @if (brand.whatsappUrl(); as url) { <a class="action primary-action" [href]="url" target="_blank" rel="noopener noreferrer">كلّمني على واتساب</a> }
+    @else { <a class="action secondary-action" routerLink="/students">شوف نموذج السنتر</a> }
+  </footer>
+</div>
