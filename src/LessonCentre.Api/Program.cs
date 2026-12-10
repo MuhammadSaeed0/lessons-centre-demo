@@ -97,14 +97,28 @@ using (var scope = app.Services.CreateScope())
 
     db.Database.EnsureCreated();
     // الاشتراكات بقت لكل مجموعة على حدة. لو الداتابيز دي اتعملت بالشكل القديم،
-    // بنعيد بناء نسخة العرض الوهمية بس، ومش بنلمس أي داتابيز مش ديمو.
+    // بنضيف العمود ونعيد توليد اشتراكات الديمو لكل مجموعة — من غير ما نمسح أي داتابيز.
     if (!HasGroupColumn(db))
     {
         var fictional = db.Settings.IgnoreQueryFilters().Any(s => s.Key == "demo.fictional-v2" && s.Value == "true");
         if (!fictional)
             throw new InvalidOperationException("This database predates per-group subscriptions. Rebuild the demo database before starting.");
-        db.Database.EnsureDeleted();
-        db.Database.EnsureCreated();
+
+        try
+        {
+            db.Database.ExecuteSqlRaw(db.Database.IsSqlServer()
+                ? "ALTER TABLE Subscriptions ADD GroupId int NOT NULL CONSTRAINT DF_Subscriptions_GroupId DEFAULT 0"
+                : "ALTER TABLE Subscriptions ADD COLUMN GroupId INTEGER NOT NULL DEFAULT 0");
+            db.Payments.IgnoreQueryFilters().ExecuteDelete();
+            db.Subscriptions.IgnoreQueryFilters().ExecuteDelete();
+            db.Settings.IgnoreQueryFilters().Where(s => s.Key == "demo.expanded-v3").ExecuteDelete();
+            db.ChangeTracker.Clear();
+        }
+        catch (Exception ex)
+        {
+            app.Logger.LogWarning("The additive per-group subscription upgrade failed ({Type}).", ex.GetBaseException().GetType().Name);
+            db.ChangeTracker.Clear();
+        }
     }
     DemoSeeder.SeedIfEmpty(db);
     if (!localWrites && (!db.Settings.IgnoreQueryFilters().Any(s => s.Key == "demo.fictional-v2" && s.Value == "true")
