@@ -22,14 +22,6 @@ interface GroupEditor {
   nameTouched: boolean;
 }
 
-interface TeacherEditor {
-  id: number;
-  name: string;
-  phone: string;
-  specialty: string;
-  active: boolean;
-}
-
 @Component({
   selector: 'app-groups',
   standalone: true,
@@ -45,38 +37,24 @@ export class GroupsPage implements OnInit {
   readonly groups = signal<Group[]>([]);
   readonly loading = signal(true);
   readonly editor = signal<GroupEditor | null>(null);
-  readonly teacherEditor = signal<TeacherEditor | null>(null);
   readonly removing = signal<Group | null>(null);
   readonly roster = signal<Group | null>(null);
   readonly rosterPick = signal<number>(0);
   readonly saving = signal(false);
   readonly error = signal('');
 
-  // ===== مسح مدرس =====
-  readonly removingTeacher = signal<SessionTeacher | null>(null);
-  readonly teacherMode = signal<'delete-groups' | 'keep-groups' | null>(null);
-  readonly teacherError = signal('');
-
   // تصفح القوايم الطويلة
   readonly groupPage = signal(1);
-  readonly teacherPage = signal(1);
 
   readonly money = money;
   readonly num = num;
 
   readonly canEdit = computed(() => this.workspace.canEdit('groups'));
-  readonly canTeachers = computed(() => this.workspace.canEdit('teachers'));
+  /** المدرسين هنا للاختيار في المجموعة بس؛ إدارتهم في صفحة المدرسين. */
   readonly teachers = computed<SessionTeacher[]>(() => this.workspace.session()?.teachers ?? []);
   readonly grades = computed(() => this.workspace.session()?.grades ?? []);
   readonly subjects = computed(() => this.workspace.session()?.subjects ?? []);
   readonly pagedGroups = computed(() => pageSlice(this.groups(), this.groupPage()));
-  readonly pagedTeachers = computed(() => pageSlice(this.teachers(), this.teacherPage()));
-
-  /** مجموعات المدرس اللي بنمسحه، عشان تبان في نافذة المسح. */
-  readonly teacherGroups = computed(() => {
-    const going = this.removingTeacher();
-    return going ? this.groups().filter((group) => group.teacher === going.name) : [];
-  });
 
   readonly studentsTotal = computed(() => this.groups().reduce((sum, g) => sum + g.studentCount, 0));
   readonly teacherCount = computed(() => new Set(this.groups().map((g) => g.teacher)).size);
@@ -93,10 +71,7 @@ export class GroupsPage implements OnInit {
   });
 
   ngOnInit(): void {
-    this.route.queryParamMap.subscribe((params) => {
-      this.groupPage.set(readPage(params.get('gp')));
-      this.teacherPage.set(readPage(params.get('tp')));
-    });
+    this.route.queryParamMap.subscribe((params) => this.groupPage.set(readPage(params.get('gp'))));
     void this.workspace.ready().then(() => this.load());
   }
 
@@ -105,18 +80,10 @@ export class GroupsPage implements OnInit {
     this.syncParams();
   }
 
-  setTeacherPage(page: number): void {
-    this.teacherPage.set(page);
-    this.syncParams();
-  }
-
   private syncParams(): void {
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: {
-        gp: this.groupPage() > 1 ? this.groupPage() : null,
-        tp: this.teacherPage() > 1 ? this.teacherPage() : null,
-      },
+      queryParams: { gp: this.groupPage() > 1 ? this.groupPage() : null },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
@@ -260,73 +227,6 @@ export class GroupsPage implements OnInit {
       this.load();
     } catch (err) {
       this.toast.show(this.message(err, 'مش قادر أشيل الطالب'));
-    } finally {
-      this.saving.set(false);
-    }
-  }
-
-  // ===== المدرسين =====
-  openNewTeacher(): void {
-    this.error.set('');
-    this.teacherEditor.set({ id: 0, name: '', phone: '', specialty: '', active: true });
-  }
-
-  openEditTeacher(teacher: SessionTeacher): void {
-    this.error.set('');
-    this.teacherEditor.set({
-      id: teacher.id, name: teacher.name, phone: teacher.phone, specialty: teacher.specialty, active: teacher.isActive,
-    });
-  }
-
-  closeTeacherEditor(): void {
-    this.teacherEditor.set(null);
-  }
-
-  patchTeacher<K extends keyof TeacherEditor>(key: K, value: TeacherEditor[K]): void {
-    this.teacherEditor.update((draft) => (draft ? { ...draft, [key]: value } : draft));
-  }
-
-  async saveTeacher(): Promise<void> {
-    const draft = this.teacherEditor();
-    if (!draft || this.saving()) return;
-    this.saving.set(true);
-    this.error.set('');
-    try {
-      await this.workspace.saveTeacher(draft);
-      this.toast.show(draft.id ? 'اتحفظت بيانات المدرس' : `اتضاف المدرس ${draft.name}`);
-      this.teacherEditor.set(null);
-      this.load();
-    } catch (err) {
-      this.error.set(this.message(err, 'مش قادر أحفظ المدرس'));
-    } finally {
-      this.saving.set(false);
-    }
-  }
-
-  askRemoveTeacher(teacher: SessionTeacher): void {
-    this.teacherError.set('');
-    this.teacherMode.set(null);
-    this.removingTeacher.set(teacher);
-  }
-
-  closeRemoveTeacher(): void {
-    this.removingTeacher.set(null);
-    this.teacherMode.set(null);
-    this.teacherError.set('');
-  }
-
-  async confirmRemoveTeacher(): Promise<void> {
-    const teacher = this.removingTeacher();
-    if (!teacher || this.saving()) return;
-    this.saving.set(true);
-    this.teacherError.set('');
-    try {
-      await this.workspace.remove('teachers', teacher.id, 0, this.teacherMode() ?? undefined);
-      this.toast.show(`اتمسح المدرس ${teacher.name}`);
-      this.closeRemoveTeacher();
-      this.load();
-    } catch (err) {
-      this.teacherError.set(this.message(err, 'مش قادر أمسح المدرس'));
     } finally {
       this.saving.set(false);
     }

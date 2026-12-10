@@ -69,13 +69,13 @@ internal static class PracticeExamples
             .Where(s => (s.Month == month || s.Month == previous) && ids.Contains(s.StudentId))
             .Select(s => new
             {
-                s.Id, s.StudentId, s.Month, s.Amount, s.Discount,
+                s.Id, s.StudentId, s.GroupId, s.Month, s.Amount, s.Discount,
                 Payments = s.Payments.Select(p => new { p.Id, p.Amount, p.Method, p.PaidOn, p.Note }).ToList()
             }).ToListAsync(ct);
 
         foreach (var c in charges)
         {
-            var charge = new PCharge { Id = c.Id, StudentId = c.StudentId, Month = c.Month, Amount = c.Amount, Discount = c.Discount };
+            var charge = new PCharge { Id = c.Id, StudentId = c.StudentId, GroupId = c.GroupId, Month = c.Month, Amount = c.Amount, Discount = c.Discount };
             foreach (var p in c.Payments)
                 charge.Payments.Add(new PPayment { Id = p.Id, Amount = p.Amount, Method = p.Method.ToString(), PaidOn = p.PaidOn, Note = p.Note });
             space.Charges.Add(charge);

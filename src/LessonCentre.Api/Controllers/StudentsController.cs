@@ -107,6 +107,8 @@ public class StudentsController : ControllerBase
             .OrderByDescending(s => s.Month)
             .ToListAsync();
 
+        var groupNames = await _db.Groups.ToDictionaryAsync(g => g.Id, g => g.Name);
+
         var attendance = await _db.Attendances
             .Where(a => a.StudentId == id)
             .ToListAsync();
@@ -137,6 +139,7 @@ public class StudentsController : ControllerBase
                 e.Group?.MonthlyFee ?? 0m)).ToList(),
             subscriptions.Select(s => new StudentMonthDto(
                 s.Month,
+                groupNames.GetValueOrDefault(s.GroupId, ""),
                 s.Net,
                 s.Paid,
                 s.Remaining,

@@ -151,9 +151,22 @@ export class WorkspaceService {
     await this.refresh();
   }
 
-  async pay(studentId: number, amount: number, method: string, note = ''): Promise<{ paid: number; remaining: number; status: string }> {
+  /** الدفعة بتتسجل على مجموعة معيّنة، مش على الطالب ككل. */
+  async pay(
+    studentId: number,
+    groupId: number,
+    amount: number,
+    method: string,
+    note = '',
+  ): Promise<{ paid: number; remaining: number; status: string; groupId?: number; group?: string }> {
     const result = await firstValueFrom(
-      this.http.post<{ paid: number; remaining: number; status: string }>('/api/practice/payment', { studentId, amount, method, note }),
+      this.http.post<{ paid: number; remaining: number; status: string; groupId?: number; group?: string }>('/api/practice/payment', {
+        studentId,
+        groupId,
+        amount,
+        method,
+        note,
+      }),
     );
     await this.refresh();
     return result;

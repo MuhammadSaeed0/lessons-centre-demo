@@ -77,19 +77,52 @@ public static class DemoExpansion
             {
                 if (subscriptions.Contains((student.Key, m))) continue;
                 var end = m.AddMonths(1);
-                var fee = student.Where(e => e.JoinedAt < end && (e.LeftAt is null || e.LeftAt >= m)).Select(e => e.GroupId).Distinct().Sum(g => groupsById[g].MonthlyFee);
+                var groupIds = student.Where(e => e.JoinedAt < end && (e.LeftAt is null || e.LeftAt >= m))
+                    .Select(e => e.GroupId).Distinct().OrderBy(g => g).ToList();
+                var fees = groupIds.Select(g => groupsById[g].MonthlyFee).ToList();
+                var fee = fees.Sum();
                 if (fee <= 0) continue;
                 var offset = (student.Key * 7 + m.Month * 3) % 10;
                 var limit = m == month ? 6 : 8;
                 var discount = offset == 3 ? 25m : 0m;
-                var sub = new Subscription { CentreId = id, StudentId = student.Key, Month = m, Amount = fee, Discount = discount, Status = offset < limit ? SubscriptionStatus.Paid : offset == limit ? SubscriptionStatus.Partial : SubscriptionStatus.Unpaid, DueDate = m.AddDays(9) };
-                var ratio = sub.Status == SubscriptionStatus.Paid ? 1m : sub.Status == SubscriptionStatus.Partial ? 0.5m : 0m;
-                if (ratio > 0)
+                var net = fee - discount;
+                var ratio = offset < limit ? 1m : offset == limit ? 0.5m : 0m;
+                var target = ratio > 0 ? Math.Round(net * ratio, 0, MidpointRounding.AwayFromZero) : 0m;
+                // التوزيع بنسبة صافي كل صف (بعد الخصم) عشان مفيش صف يتدفع أكتر من قيمته.
+                var rowNets = fees.Select((fee, index) => index == 0 ? fee - discount : fee).ToList();
+                var shares = Allocation.ByFee(target, rowNets);
+                var paidOn = m.AddDays(Math.Max(offset, student.Min(e => e.JoinedAt).DayNumber - m.DayNumber));
+                if (paidOn > today) paidOn = today;
+
+                for (var i = 0; i < groupIds.Count; i++)
                 {
-                    var paidOn = m.AddDays(Math.Max(offset, student.Min(e => e.JoinedAt).DayNumber - m.DayNumber));
-                    sub.Payments.Add(new Payment { CentreId = id, Amount = Math.Round((fee - discount) * ratio, 0, MidpointRounding.AwayFromZero), PaidOn = paidOn > today ? today : paidOn, Method = (PaymentMethod)(1 + (student.Key + m.Month) % 3), Note = ratio < 1m ? "دفعة أولى للاشتراك" : "اشتراك الشهر", RecordedBy = "الاستقبال" });
+                    // الخصم بيتحط على أول مجموعة، والباقي بيتوزع بالقرش على المجموعات.
+                    var row = new Subscription
+                    {
+                        CentreId = id,
+                        StudentId = student.Key,
+                        GroupId = groupIds[i],
+                        Month = m,
+                        Amount = fees[i],
+                        Discount = i == 0 ? discount : 0m,
+                        DueDate = m.AddDays(9)
+                    };
+                    var rowNet = row.Amount - row.Discount;
+                    if (shares[i] > 0)
+                        row.Payments.Add(new Payment
+                        {
+                            CentreId = id,
+                            Amount = shares[i],
+                            PaidOn = paidOn,
+                            Method = (PaymentMethod)(1 + (student.Key + m.Month) % 3),
+                            Note = ratio < 1m ? "دفعة أولى للاشتراك" : "اشتراك الشهر",
+                            RecordedBy = "الاستقبال"
+                        });
+                    row.Status = rowNet <= 0 || shares[i] >= rowNet
+                        ? SubscriptionStatus.Paid
+                        : shares[i] > 0 ? SubscriptionStatus.Partial : SubscriptionStatus.Unpaid;
+                    db.Subscriptions.Add(row);
                 }
-                db.Subscriptions.Add(sub);
             }
         }
         var already = db.Attendances.IgnoreQueryFilters().Where(a => a.CentreId == id && a.Date >= earliest)

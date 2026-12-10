@@ -48,7 +48,7 @@ export class BillingPage implements OnInit {
   readonly recentPayments = computed(() => {
     const rows = this.data()?.rows ?? [];
     return rows
-      .flatMap((row) => (row.payments ?? []).map((payment) => ({ ...payment, student: row.student })))
+      .flatMap((row) => (row.payments ?? []).map((payment) => ({ ...payment, student: row.student, group: row.group })))
       .sort((a, b) => b.id - a.id)
       .slice(0, 6);
   });
@@ -128,12 +128,13 @@ export class BillingPage implements OnInit {
     if (!row || this.paySaving()) return;
     this.paySaving.set(true);
     try {
-      const result = await this.workspace.pay(row.studentId, this.payAmount(), this.payMethod());
+      const result = await this.workspace.pay(row.studentId, row.groupId, this.payAmount(), this.payMethod());
       this.paying.set(null);
+      const who = row.group ? `${row.student} · ${row.group}` : row.student;
       this.toast.show(
         result.remaining > 0
-          ? `اتسجلت دفعة ${money(this.payAmount())} لـ ${row.student} · الباقي ${money(result.remaining)}`
-          : `اتسجلت دفعة ${money(this.payAmount())} لـ ${row.student} · الاشتراك اكتمل`,
+          ? `اتسجلت دفعة ${money(this.payAmount())} لـ ${who} · الباقي ${money(result.remaining)}`
+          : `اتسجلت دفعة ${money(this.payAmount())} لـ ${who} · اشتراك المجموعة اكتمل`,
       );
       this.load();
     } catch (err) {

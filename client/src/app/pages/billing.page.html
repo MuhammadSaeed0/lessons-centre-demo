@@ -48,7 +48,7 @@
           <thead>
             <tr>
               <th>الطالب</th>
-              <th>المجموعات</th>
+              <th>المجموعة</th>
               <th>المطلوب</th>
               <th>المدفوع</th>
               <th>الباقي</th>
@@ -63,8 +63,8 @@
                   <div class="strong">{{ row.student }}</div>
                   <div class="muted" style="font-size: 12px">{{ row.grade }}</div>
                 </td>
-                <td data-label="المجموعات">
-                  <span style="font-size: 12.5px">{{ row.groups.join(' · ') }}</span>
+                <td data-label="المجموعة">
+                  <span style="font-size: 12.5px">{{ row.group || 'من غير مجموعة' }}</span>
                 </td>
                 <td data-label="المطلوب" class="mono">{{ money(row.amount - row.discount) }}</td>
                 <td data-label="المدفوع" class="mono">{{ money(row.paid) }}</td>
@@ -96,7 +96,7 @@
             <div class="list-item">
               <div>
                 <div class="strong">{{ payment.student }}</div>
-                <div class="muted" style="font-size: 12px">{{ payment.method }} · {{ payment.paidOn }}</div>
+                <div class="muted" style="font-size: 12px">{{ payment.method }} · {{ payment.paidOn }} · {{ payment.group }}</div>
               </div>
               <div class="mono strong">{{ money(payment.amount) }}</div>
             </div>
@@ -112,7 +112,7 @@
     <div class="dialog" (click)="$event.stopPropagation()">
       <h2>تسجيل دفعة</h2>
       <p class="dialog-note">
-        {{ row.student }} · الباقي عليه {{ money(row.remaining) }}
+        {{ row.student }} · {{ row.group || 'من غير مجموعة' }} · الباقي على اشتراك المجموعة دي {{ money(row.remaining) }}
       </p>
       <div class="field">
         <label>المبلغ</label>

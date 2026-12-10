@@ -54,7 +54,7 @@ public sealed class Space
 public sealed class SessionPrefs
 {
     public string? CentreName { get; set; }
-    public HashSet<string> Pages { get; } = ["students", "groups", "catalogue", "attendance", "billing", "report"];
+    public HashSet<string> Pages { get; } = ["students", "groups", "teachers", "catalogue", "attendance", "billing", "report"];
     public string PrimaryColor { get; set; } = "#0d9488";
     public string ButtonColor { get; set; } = "#0f766e";
     public string Font { get; set; } = "plex";
@@ -116,6 +116,8 @@ public sealed class PCharge
 {
     public int Id { get; init; }
     public int StudentId { get; init; }
+    // كل اشتراك بقى مربوط بمجموعة: الطالب اللي في ٣ مجموعات عليه ٣ اشتراكات في الشهر.
+    public int GroupId { get; init; }
     public DateOnly Month { get; init; }
     public decimal Amount { get; set; }
     public decimal Discount { get; set; }
@@ -156,7 +158,7 @@ public record CatalogueRename(string? Kind, string? From, string? Name);
 public record EnrollEdit(int StudentId, int GroupId, bool Remove);
 public record RenewalEdit(int StudentId, string? Grade, string? Date);
 public record GraduateEdit(int StudentId, string? Date);
-public record PaymentEdit(int StudentId, decimal Amount, string? Method, string? Note, string? Month);
+public record PaymentEdit(int StudentId, decimal Amount, string? Method, string? Note, string? Month, int GroupId = 0);
 public record AttendanceEntry(int StudentId, string Status);
 public record AttendanceEdit(int GroupId, string? Date, List<AttendanceEntry>? Rows);
 public record DraftEdit(int Id, string? To, string? Text);
@@ -172,7 +174,7 @@ public static class Practice
     private static readonly string[] Methods = ["Cash", "Wallet", "Bank"];
     private static readonly string[] Statuses = ["Present", "Absent", "Late", "Excused"];
     private static readonly string[] Editable = ["students", "groups", "teachers", "payments", "attendance", "whatsapp", "branches", "exams"];
-    private static readonly string[] Pages = ["students", "groups", "catalogue", "attendance", "billing", "report"];
+    private static readonly string[] Pages = ["students", "groups", "teachers", "catalogue", "attendance", "billing", "report"];
     private static readonly string[] Fonts = ["plex", "cairo", "tajawal", "amiri", "kufi"];
     private static readonly Regex Colour = new("^#[0-9a-f]{6}$", RegexOptions.Compiled);
 
@@ -520,8 +522,16 @@ public static class Practice
                 var student = space.Students.FirstOrDefault(s => s.Id == edit.StudentId);
                 if (student is null) return NotFound("الطالب مش موجود");
                 var month = Month(edit.Month, space.Month);
-                var charge = space.Charges.FirstOrDefault(c => c.StudentId == student.Id && c.Month == month);
-                if (charge is null) return Bad("مفيش اشتراك مفتوح للشهر ده. ولّد اشتراكات الشهر الأول.");
+                // الدفعة على مجموعة معيّنة: الطالب اللي في ٣ مجموعات عليه ٣ اشتراكات مستقلة.
+                var open = space.Charges.Where(c => c.StudentId == student.Id && c.Month == month).ToList();
+                if (open.Count == 0) return Bad("مفيش اشتراك مفتوح للشهر ده. ولّد اشتراكات الشهر الأول.");
+                var charge = edit.GroupId > 0
+                    ? open.FirstOrDefault(c => c.GroupId == edit.GroupId)
+                    : open.Count == 1 ? open[0] : null;
+                if (charge is null)
+                    return open.Count == 1
+                        ? Bad("المجموعة دي مش عليها اشتراك في الشهر ده")
+                        : Bad("اختار المجموعة اللي الدفعة عليها");
                 var method = edit.Method is { Length: > 0 } m && Methods.Contains(m) ? m : "Cash";
                 var (_, _, remaining, _) = Totals(charge);
                 var amount = Math.Round(edit.Amount, 2);
@@ -530,8 +540,9 @@ public static class Practice
                 var note = Text(edit.Note, 120);
                 charge.Payments.Add(new PPayment { Id = space.NewId(), Amount = amount, Method = method, PaidOn = space.Today, Note = note });
                 var after = Totals(charge);
-                Log(space, $"سجلت دفعة {amount:0.##} ج.م لـ {student.Name} ({MethodLabel(method)}) · الباقي {after.remaining:0.##} ج.م");
-                return Results.Ok(new { paid = after.paid, remaining = after.remaining, status = StatusText(after.status) });
+                var groupName = space.Groups.FirstOrDefault(g => g.Id == charge.GroupId)?.Name ?? "من غير مجموعة";
+                Log(space, $"سجلت دفعة {amount:0.##} ج.م لـ {student.Name} · {groupName} ({MethodLabel(method)}) · الباقي {after.remaining:0.##} ج.م");
+                return Results.Ok(new { paid = after.paid, remaining = after.remaining, status = StatusText(after.status), groupId = charge.GroupId, group = groupName });
             })).RequireAuthorization();
 
         group.MapPost("/generate", (GenerateEdit edit, ClaimsPrincipal user, PracticeStore store) =>
@@ -539,16 +550,18 @@ public static class Practice
             {
                 var month = Month(edit.Month, space.Month);
                 var created = 0;
-                foreach (var student in space.Students.Where(s => s.Active))
+                // اشتراك لكل مجموعة على حدة، بمصروفات المجموعة نفسها.
+                foreach (var member in space.Members.DistinctBy(m => (m.StudentId, m.GroupId)))
                 {
-                    if (space.Charges.Any(c => c.StudentId == student.Id && c.Month == month)) continue;
-                    var fee = space.Members.Where(m => m.StudentId == student.Id)
-                        .Select(m => space.Groups.FirstOrDefault(g => g.Id == m.GroupId)?.Fee ?? 0m).Sum();
+                    var student = space.Students.FirstOrDefault(s => s.Id == member.StudentId);
+                    if (student is null || !student.Active) continue;
+                    if (space.Charges.Any(c => c.StudentId == member.StudentId && c.GroupId == member.GroupId && c.Month == month)) continue;
+                    var fee = space.Groups.FirstOrDefault(g => g.Id == member.GroupId)?.Fee ?? 0m;
                     if (fee <= 0) continue;
-                    space.Charges.Add(new PCharge { Id = space.NewId(), StudentId = student.Id, Month = month, Amount = fee });
+                    space.Charges.Add(new PCharge { Id = space.NewId(), StudentId = member.StudentId, GroupId = member.GroupId, Month = month, Amount = fee });
                     created++;
                 }
-                Log(space, $"ولّدت اشتراكات شهر {month:yyyy-MM} ({created} طالب)");
+                Log(space, $"ولّدت اشتراكات شهر {month:yyyy-MM} ({created} اشتراك مجموعة)");
                 return Results.Ok(new { created });
             })).RequireAuthorization();
 
@@ -890,7 +903,7 @@ public static class Practice
         var students = visible.Select(s =>
         {
             var charges = space.Charges.Where(c => c.StudentId == s.Id).ToList();
-            var current = charges.FirstOrDefault(c => c.Month == space.Month);
+            var openNow = charges.Where(c => c.Month == space.Month).ToList();
             var monthly = space.Members.Where(m => m.StudentId == s.Id)
                 .Select(m => space.Groups.FirstOrDefault(g => g.Id == m.GroupId)).Where(g => g is not null)
                 .Sum(g => g!.Fee);
@@ -906,19 +919,33 @@ public static class Practice
                     .Select(m => space.Groups.FirstOrDefault(g => g.Id == m.GroupId)?.Name ?? "")
                     .Where(n => n.Length > 0).ToArray(),
                 monthlyTotal = monthly,
-                unpaidMonths = charges.Count(c => Totals(c).remaining > 0),
-                due = current is null ? 0m : Totals(current).net,
-                paid = current is null ? 0m : Totals(current).paid,
-                remaining = current is null ? 0m : Totals(current).remaining,
-                status = current is null ? "none" : Totals(current).status,
-                statusText = current is null ? "مفيش اشتراك" : StatusText(Totals(current).status)
+                // الدفع لكل مجموعة: القايمة بتجمع الشهر كله، وتحته حالة كل مجموعة لوحدها.
+                unpaidMonths = charges.Where(c => Totals(c).remaining > 0).Select(c => c.Month).Distinct().Count(),
+                due = openNow.Sum(c => Totals(c).net),
+                paid = openNow.Sum(c => Totals(c).paid),
+                remaining = openNow.Sum(c => Totals(c).remaining),
+                status = openNow.Count == 0 ? "none"
+                    : openNow.All(c => Totals(c).remaining <= 0) ? "paid"
+                    : openNow.Any(c => Totals(c).paid > 0) ? "partial" : "unpaid",
+                statusText = openNow.Count == 0 ? "مفيش اشتراك" : StatusText(openNow.All(c => Totals(c).remaining <= 0) ? "paid" : openNow.Any(c => Totals(c).paid > 0) ? "partial" : "unpaid"),
+                charges = openNow.Select(c =>
+                {
+                    var t = Totals(c);
+                    return new
+                    {
+                        groupId = c.GroupId,
+                        group = space.Groups.FirstOrDefault(g => g.Id == c.GroupId)?.Name ?? "من غير مجموعة",
+                        amount = t.net, paid = t.paid, remaining = t.remaining,
+                        status = t.status, statusText = StatusText(t.status)
+                    };
+                }).ToArray()
             };
         }).ToArray();
 
         var groupIds = guardian ? space.Members.Where(m => visibleIds.Contains(m.StudentId)).Select(m => m.GroupId).ToHashSet() : null;
         var groups = space.Groups.Where(g => groupIds is null || groupIds.Contains(g.Id)).Select(g => new
         {
-            id = g.Id, name = g.Name, subject = g.Subject, grade = g.Grade,
+            id = g.Id, name = g.Name, subject = g.Subject, grade = g.Grade, teacherId = g.TeacherId,
             teacher = space.Teachers.FirstOrDefault(t => t.Id == g.TeacherId)?.Name ?? "من غير مدرس",
             teacherPhone = space.Teachers.FirstOrDefault(t => t.Id == g.TeacherId)?.Phone ?? "",
             days = g.Days, time = g.Time, room = g.Room, monthlyFee = g.Fee, isActive = g.Active,
@@ -937,7 +964,14 @@ public static class Practice
                 teachers.Add(new
                 {
                     id = t.Id, name = t.Name, phone = t.Phone, specialty = t.Specialty, isActive = t.Active,
-                    groupCount = space.Groups.Count(g => g.TeacherId == t.Id)
+                    groupCount = space.Groups.Count(g => g.TeacherId == t.Id),
+                    // عدد الطلبة اللي المدرس ده بيدرّسهم فعلاً، مش مجموع أعداد المجموعات.
+                    studentCount = space.Members
+                        .Where(m => space.Groups.Any(g => g.Id == m.GroupId && g.TeacherId == t.Id))
+                        .Select(m => m.StudentId).Distinct().Count(),
+                    groups = space.Groups.Where(g => g.TeacherId == t.Id)
+                        .Select(g => new { id = g.Id, name = g.Name, studentCount = space.Members.Count(m => m.GroupId == g.Id) })
+                        .ToArray()
                 });
             }
         }
@@ -973,7 +1007,9 @@ public static class Practice
         var guardian = role == "Guardian";
         var only = guardian ? space.Students.Take(1).Select(s => s.Id).ToHashSet() : null;
         var rows = space.Charges.Where(c => c.Month == month && (only is null || only.Contains(c.StudentId)))
-            .OrderBy(c => Totals(c).status).ThenBy(c => space.Students.FirstOrDefault(s => s.Id == c.StudentId)?.Name)
+            .OrderBy(c => Totals(c).status)
+            .ThenBy(c => space.Students.FirstOrDefault(s => s.Id == c.StudentId)?.Name)
+            .ThenBy(c => space.Groups.FirstOrDefault(g => g.Id == c.GroupId)?.Name)
             .Select(c =>
             {
                 var t = Totals(c);
@@ -981,8 +1017,8 @@ public static class Practice
                 return new
                 {
                     id = c.Id, studentId = c.StudentId, student = student?.Name ?? "", grade = student?.Grade ?? "",
-                    groups = space.Members.Where(m => m.StudentId == c.StudentId)
-                        .Select(m => space.Groups.FirstOrDefault(g => g.Id == m.GroupId)?.Name ?? "").Where(n => n.Length > 0).ToArray(),
+                    groupId = c.GroupId,
+                    group = space.Groups.FirstOrDefault(g => g.Id == c.GroupId)?.Name ?? "من غير مجموعة",
                     amount = c.Amount, discount = c.Discount, paid = t.paid, remaining = t.remaining,
                     status = StatusText(t.status),
                     lastPaymentOn = c.Payments.Count == 0 ? null : c.Payments.Max(p => p.PaidOn).ToString("yyyy-MM-dd"),
@@ -1026,8 +1062,15 @@ public static class Practice
         var groupTotals = new Dictionary<int, (decimal Paid, decimal Remaining)>();
         foreach (var charge in charges)
         {
-            if (!groupsByStudent.TryGetValue(charge.StudentId, out var ids)) continue;
             var t = Totals(charge);
+            // كل اشتراك مربوط بمجموعته، فالمبلغ بيتحسب على المجموعة على طول.
+            if (charge.GroupId != 0 && feeByGroup.ContainsKey(charge.GroupId))
+            {
+                var direct = groupTotals.GetValueOrDefault(charge.GroupId);
+                groupTotals[charge.GroupId] = (direct.Paid + t.paid, direct.Remaining + t.remaining);
+                continue;
+            }
+            if (!groupsByStudent.TryGetValue(charge.StudentId, out var ids)) continue;
             var paidShares = Allocate(t.paid, ids, feeByGroup);
             var debtShares = Allocate(t.remaining, ids, feeByGroup);
             for (var i = 0; i < ids.Length; i++)
@@ -1110,7 +1153,7 @@ public static class Practice
             months = charges.Select(c =>
             {
                 var t = Totals(c);
-                return new { month = c.Month.ToString("yyyy-MM-dd"), amount = t.net, paid = t.paid, remaining = t.remaining, status = StatusText(t.status) };
+                return new { month = c.Month.ToString("yyyy-MM-dd"), group = space.Groups.FirstOrDefault(g => g.Id == c.GroupId)?.Name ?? "من غير مجموعة", amount = t.net, paid = t.paid, remaining = t.remaining, status = StatusText(t.status) };
             }).ToArray(),
             attendance = new
             {

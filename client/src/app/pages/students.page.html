@@ -67,7 +67,12 @@
               </td>
               <td data-label="المجموعات">
                 @for (name of student.groups; track name) {
-                  <div style="font-size: 12.5px">{{ name }}</div>
+                  <div style="font-size: 12.5px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap">
+                    <span>{{ name }}</span>
+                    @if (chargeOf(student, name); as charge) {
+                      <span class="badge" [class]="'badge ' + chargeClass(charge)">{{ charge.statusText }}</span>
+                    }
+                  </div>
                 }
               </td>
               <td data-label="ولي الأمر">

@@ -14,6 +14,87 @@ export interface Appearance {
 
 export const DEFAULT_APPEARANCE: Appearance = { primary: '#0d9488', button: '#0f766e', font: 'plex' };
 
+/**
+ * باليتات جاهزة: كل واحدة لون أساسي ولون أزرار وعناوين من نفس العائلة،
+ * متظبطة مع بعضها عشان الشكل يطلع راقي مش صارخ. الزائر بيختار واحدة بضغطة.
+ */
+export interface Palette {
+  key: string;
+  name: string;
+  note: string;
+  primary: string;
+  button: string;
+  heading: string;
+  /** درجات من نفس العائلة، للتعديل اليدوي المحدود. */
+  shades: string[];
+}
+
+export const PALETTES: Palette[] = [
+  {
+    key: 'teal',
+    name: 'تركواز هادي',
+    note: 'الأصلي · مريح للعين وواضح',
+    primary: '#0d9488',
+    button: '#0f766e',
+    heading: '#115e59',
+    shades: ['#0d9488', '#0f766e', '#115e59', '#14b8a6'],
+  },
+  {
+    key: 'navy',
+    name: 'كحلي رسمي',
+    note: 'شكل مؤسسي مرتب',
+    primary: '#1d4ed8',
+    button: '#1e3a8a',
+    heading: '#172554',
+    shades: ['#1d4ed8', '#1e40af', '#1e3a8a', '#2563eb'],
+  },
+  {
+    key: 'plum',
+    name: 'بنفسجي فخم',
+    note: 'غامق وله حضور',
+    primary: '#6d28d9',
+    button: '#4c1d95',
+    heading: '#2e1065',
+    shades: ['#6d28d9', '#5b21b6', '#4c1d95', '#7c3aed'],
+  },
+  {
+    key: 'olive',
+    name: 'زيتوني دافي',
+    note: 'طبيعي وهادي',
+    primary: '#4d7c0f',
+    button: '#3f6212',
+    heading: '#365314',
+    shades: ['#4d7c0f', '#3f6212', '#365314', '#65a30d'],
+  },
+  {
+    key: 'burgundy',
+    name: 'نبيتي أنيق',
+    note: 'دافي وواضح',
+    primary: '#9f1239',
+    button: '#881337',
+    heading: '#4c0519',
+    shades: ['#9f1239', '#881337', '#4c0519', '#be123c'],
+  },
+  {
+    key: 'slate',
+    name: 'رمادي دخاني',
+    note: 'محايد مع لمسة أزرق',
+    primary: '#334155',
+    button: '#1e293b',
+    heading: '#0f172a',
+    shades: ['#334155', '#1e293b', '#0f172a', '#475569'],
+  },
+  {
+    key: 'amber',
+    name: 'عسلي دافي',
+    note: 'مشرق من غير ما يصرخ',
+    primary: '#b45309',
+    button: '#92400e',
+    heading: '#78350f',
+    shades: ['#b45309', '#92400e', '#78350f', '#d97706'],
+  },
+];
+
 const KEY = 'lesson-centre-appearance';
 const WHITE = '#ffffff';
 const INK = '#0f172a';
@@ -144,7 +225,10 @@ export class ThemeService {
     const onBrand = readableOn(primary, 3);
     let brandSoft = mix(primary, WHITE, 0.88);
     if (contrast(brandSoft, WHITE) < 1.06) brandSoft = mix(brandSoft, INK, 0.1);
-    const brandInk = atLeast(primary, brandSoft, 4.5, '#000000');
+    // لون العناوين بييجي من نفس الباليتة المختارة، وبيفضل مظبوط للتباين مهما كان.
+    const palette = PALETTES.find((item) => item.primary === primary && item.button === button)
+      ?? PALETTES.find((item) => item.shades.includes(primary));
+    const brandInk = atLeast(palette?.heading ?? primary, brandSoft, 4.5, '#000000');
     const brandShade = mix(primary, onBrand, 0.16);
 
     // نص الزرار لازم يوصل ٤.٥:١ عشان يفضل مقروء مهما كان اللون اللي اختاره الزائر.

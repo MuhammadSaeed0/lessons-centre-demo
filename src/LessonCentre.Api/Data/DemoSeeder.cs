@@ -204,9 +204,13 @@ public static class DemoSeeder
         db.Enrollments.AddRange(enrollments);
         db.SaveChanges();
 
-        // اشتراكات شهرين + مدفوعات.
+        // اشتراكات شهرين + مدفوعات: اشتراك لكل مجموعة على حدة، والمدفوع بيتوزع
+        // على مجموعات الطالب بنسبة صافي كل مجموعة، فإجمالي كل طالب زي ما كان بالظبط.
+        // السحب العشوائي بنفس ترتيب الأول (دورة، يوم الدفع، طريقة الدفع لو فيه دفعة)
+        // عشان بيانات الديمو تفضل هي هي.
         var enrollmentsByStudent = enrollments.GroupBy(e => e.StudentId)
-            .ToDictionary(k => k.Key, v => v.Select(x => x.GroupId).ToList());
+            .ToDictionary(k => k.Key, v => v.Select(x => x.GroupId).Distinct().OrderBy(x => x).ToList());
+        var feeByGroup = groups.ToDictionary(g => g.Id, g => g.MonthlyFee);
 
         var subscriptions = new List<Subscription>();
         var payments = new List<Payment>();
@@ -214,69 +218,65 @@ public static class DemoSeeder
         foreach (var student in students)
         {
             var studentGroupIds = enrollmentsByStudent[student.Id];
-            var monthly = groups.Where(g => studentGroupIds.Contains(g.Id)).Sum(g => g.MonthlyFee);
+            if (studentGroupIds.Count == 0) continue;
 
             foreach (var month in new[] { lastMonth, thisMonth })
             {
-                var sub = new Subscription
+                var isLastMonth = month == lastMonth;
+                var roll = rnd.Next(100);
+                var fullPaid = isLastMonth ? roll < 82 : roll < 48;
+                var partial = !fullPaid && roll < (isLastMonth ? 93 : 70);
+
+                var payDay = month.AddDays(rnd.Next(0, 20));
+                if (payDay > today) payDay = today;
+
+                var rows = studentGroupIds.Select(groupId => new Subscription
                 {
                     CentreId = centre.Id,
                     StudentId = student.Id,
+                    GroupId = groupId,
                     Month = month,
-                    Amount = monthly,
+                    Amount = feeByGroup[groupId],
                     Discount = 0m,
                     DueDate = month.AddDays(9)
-                };
-                subscriptions.Add(sub);
-            }
-        }
-        db.Subscriptions.AddRange(subscriptions);
-        db.SaveChanges();
+                }).ToList();
 
-        foreach (var sub in subscriptions)
-        {
-            var isLastMonth = sub.Month == lastMonth;
-            var roll = rnd.Next(100);
-            var fullPaid = isLastMonth ? roll < 82 : roll < 48;
-            var partial = !fullPaid && roll < (isLastMonth ? 93 : 70);
+                db.Subscriptions.AddRange(rows);
+                db.SaveChanges();
 
-            var payDay = sub.Month.AddDays(rnd.Next(0, 20));
-            if (payDay > today)
-            {
-                payDay = today;
-            }
-
-            if (fullPaid)
-            {
-                payments.Add(new Payment
+                var net = rows.Sum(r => r.Amount - r.Discount);
+                var paid = fullPaid ? net : partial ? Math.Round(net * 0.5m, 0) : 0m;
+                if (paid <= 0)
                 {
-                    CentreId = centre.Id,
-                    SubscriptionId = sub.Id,
-                    Amount = sub.Amount,
-                    PaidOn = payDay,
-                    Method = rnd.Next(100) < 70 ? PaymentMethod.Cash : PaymentMethod.Wallet,
-                    RecordedBy = "السكرتيرة"
-                });
-                sub.Status = SubscriptionStatus.Paid;
-            }
-            else if (partial)
-            {
-                var amount = Math.Round(sub.Amount * 0.5m, 0);
-                payments.Add(new Payment
+                    foreach (var row in rows) row.Status = SubscriptionStatus.Unpaid;
+                    continue;
+                }
+
+                // الدفع الكامل بيسحب طريقة الدفع، والدفع الجزئي دايمًا كاش — زي الأول بالظبط.
+                var method = PaymentMethod.Cash;
+                if (fullPaid) method = rnd.Next(100) < 70 ? PaymentMethod.Cash : PaymentMethod.Wallet;
+                var shares = Allocation.ByFee(paid, rows.Select(r => r.Amount - r.Discount).ToList());
+                for (var i = 0; i < rows.Count; i++)
                 {
-                    CentreId = centre.Id,
-                    SubscriptionId = sub.Id,
-                    Amount = amount,
-                    PaidOn = payDay,
-                    Method = PaymentMethod.Cash,
-                    Note = "دفع جزء من الشهر",
-                    RecordedBy = "السكرتيرة"
-                });
-                sub.Status = SubscriptionStatus.Partial;
-            }
-            else
-            {
-                sub.Status = SubscriptionStatus.Unpaid;
+                    var row = rows[i];
+                    var rowNet = row.Amount - row.Discount;
+                    if (shares[i] > 0)
+                    {
+                        payments.Add(new Payment
+                        {
+                            CentreId = centre.Id,
+                            SubscriptionId = row.Id,
+                            Amount = shares[i],
+                            PaidOn = payDay,
+                            Method = method,
+                            Note = partial ? "دفع جزء من الشهر" : null,
+                            RecordedBy = "السكرتيرة"
+                        });
+                    }
+                    row.Status = shares[i] >= rowNet
+                        ? SubscriptionStatus.Paid
+                        : shares[i] > 0 ? SubscriptionStatus.Partial : SubscriptionStatus.Unpaid;
+                }
             }
         }
         db.Payments.AddRange(payments);

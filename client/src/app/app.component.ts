@@ -2,7 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { BrandService } from './core/brand.service';
-import { normalizeHex, ThemeService } from './core/theme.service';
+import { normalizeHex, PALETTES, Palette, ThemeService } from './core/theme.service';
 import { ToastService } from './core/toast.service';
 import { WorkspaceService } from './core/workspace.service';
 import { dayLabel, todayIso } from './core/format';
@@ -43,6 +43,11 @@ export class AppComponent {
       icon: 'M12 2 2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5',
     },
     {
+      path: 'teachers',
+      label: 'المدرسين',
+      icon: 'M12 14a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21v-1a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v1',
+    },
+    {
       path: 'catalogue',
       label: 'الصفوف والمواد',
       icon: 'M4 6h16M4 12h16M4 18h10M18 15l3 3-3 3',
@@ -67,6 +72,7 @@ export class AppComponent {
   readonly pageOptions: Option[] = [
     { key: 'students', label: 'الطلاب' },
     { key: 'groups', label: 'المجموعات' },
+    { key: 'teachers', label: 'المدرسين' },
     { key: 'catalogue', label: 'الصفوف والمواد' },
     { key: 'attendance', label: 'الحضور' },
     { key: 'billing', label: 'الاشتراكات والمدفوعات' },
@@ -92,11 +98,16 @@ export class AppComponent {
   readonly setupName = signal('');
   readonly setupPages = signal<string[]>([]);
   readonly setupFlags = signal<string[]>([]);
+  readonly palettes = PALETTES;
+  readonly setupPalette = signal(PALETTES[0].key);
   readonly setupPrimary = signal(this.theme.primary());
   readonly setupButton = signal(this.theme.button());
   readonly setupFont = signal(this.theme.font());
   readonly setupBusy = signal(false);
   readonly setupError = signal('');
+
+  /** الباليتة المختارة، ودرجاتها هي كل اللي متاح للتعديل اليدوي. */
+  readonly activePalette = computed(() => PALETTES.find((item) => item.key === this.setupPalette()) ?? PALETTES[0]);
 
   readonly isPractice = this.workspace.isPractice;
   readonly roleLabel = computed(
@@ -143,6 +154,10 @@ export class AppComponent {
     this.setupName.set(session?.prefs.centreName || this.brand.name());
     this.setupPages.set(session?.prefs.pages ?? this.pageOptions.map((p) => p.key));
     this.setupFlags.set(session?.flags ?? this.flagOptions.map((f) => f.key));
+    const palette = PALETTES.find((item) => item.primary === this.theme.primary() && item.button === this.theme.button())
+      ?? PALETTES.find((item) => item.shades.includes(this.theme.primary()))
+      ?? PALETTES[0];
+    this.setupPalette.set(palette.key);
     this.setupPrimary.set(this.theme.primary());
     this.setupButton.set(this.theme.button());
     this.setupFont.set(this.theme.font());
@@ -162,37 +177,30 @@ export class AppComponent {
     this.setupFlags.update((flags) => (flags.includes(key) ? flags.filter((f) => f !== key) : [...flags, key]));
   }
 
-  /** اللون الأساسي بيتطبق على طول، والزائر بيشوف نتيجته في النافذة نفسها. */
-  pickPrimary(value: string): void {
-    const colour = normalizeHex(value);
-    if (!colour) return;
-    this.setupPrimary.set(colour);
-    this.theme.setAll({ primary: colour });
+  /** باليتة كاملة بضغطة: اللون الأساسي ولون الأزرار والعناوين مع بعض. */
+  pickPalette(palette: Palette): void {
+    this.setupPalette.set(palette.key);
+    this.setupPrimary.set(palette.primary);
+    this.setupButton.set(palette.button);
+    this.theme.setAll({ primary: palette.primary, button: palette.button });
   }
 
-  pickButton(value: string): void {
+  /** تعديل يدوي محدود: درجات من نفس عائلة الباليتة، مش أي لون في الدنيا. */
+  pickShade(kind: 'primary' | 'button', value: string): void {
     const colour = normalizeHex(value);
     if (!colour) return;
-    this.setupButton.set(colour);
-    this.theme.setAll({ button: colour });
+    if (kind === 'primary') {
+      this.setupPrimary.set(colour);
+      this.theme.setAll({ primary: colour });
+    } else {
+      this.setupButton.set(colour);
+      this.theme.setAll({ button: colour });
+    }
   }
 
   pickFont(key: string): void {
     this.setupFont.set(key);
     this.theme.setAll({ font: key });
-  }
-
-  /** لو الزائر كتب حاجة مش لون، الخانة بترجع لآخر لون صالح. */
-  typePrimary(value: string): void {
-    const colour = normalizeHex(value);
-    if (colour) this.pickPrimary(colour);
-    else this.setupPrimary.set(this.theme.primary());
-  }
-
-  typeButton(value: string): void {
-    const colour = normalizeHex(value);
-    if (colour) this.pickButton(colour);
-    else this.setupButton.set(this.theme.button());
   }
 
   /** مسار سريع: إعدادات جاهزة من غير أي خطوات. */

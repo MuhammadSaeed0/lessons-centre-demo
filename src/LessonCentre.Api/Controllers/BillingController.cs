@@ -29,25 +29,20 @@ public class BillingController : ControllerBase
             .Where(s => s.Month == monthStart)
             .ToListAsync();
 
-        var studentIds = subscriptions.Select(s => s.StudentId).Distinct().ToList();
-        var groupsByStudent = await _db.Enrollments
-            .Where(e => studentIds.Contains(e.StudentId) && e.JoinedAt < monthEnd && (e.LeftAt == null || e.LeftAt >= monthStart))
-            .Include(e => e.Group)
-            .ToListAsync();
-
-        var lookup = groupsByStudent
-            .GroupBy(e => e.StudentId)
-            .ToDictionary(k => k.Key, v => v.Select(x => x.Group?.Name ?? "").ToList());
+        var groupNames = await _db.Groups
+            .ToDictionaryAsync(g => g.Id, g => g.Name);
 
         var rows = subscriptions
             .OrderBy(s => s.Status)
             .ThenBy(s => s.Student?.Name)
+            .ThenBy(s => groupNames.GetValueOrDefault(s.GroupId, ""))
             .Select(s => new SubscriptionRowDto(
                 s.Id,
                 s.StudentId,
                 s.Student?.Name ?? "",
                 s.Student?.Grade?.Name ?? "",
-                lookup.TryGetValue(s.StudentId, out var gs) ? gs : new List<string>(),
+                s.GroupId,
+                groupNames.GetValueOrDefault(s.GroupId, ""),
                 s.Amount,
                 s.Discount,
                 s.Paid,
@@ -127,7 +122,7 @@ public class BillingController : ControllerBase
     }
 
     /// <summary>
-    /// توليد اشتراكات الشهر لكل الطلبة النشطين، لو لسه متولدة.
+    /// توليد اشتراكات الشهر: اشتراك لكل طالب في كل مجموعة، لو لسه متولد.
     /// </summary>
     [HttpPost("generate")]
     public async Task<IActionResult> Generate([FromQuery] string? month)
@@ -142,23 +137,26 @@ public class BillingController : ControllerBase
 
         var existing = await _db.Subscriptions
             .Where(s => s.Month == monthStart)
-            .Select(s => s.StudentId)
+            .Select(s => new { s.StudentId, s.GroupId })
             .ToListAsync();
 
         var created = 0;
-        foreach (var group in enrollments.GroupBy(e => e.StudentId))
+        foreach (var enrollment in enrollments)
         {
-            if (existing.Contains(group.Key))
+            var fee = enrollment.Group?.MonthlyFee ?? 0m;
+            if (fee <= 0) continue;
+            if (existing.Any(x => x.StudentId == enrollment.StudentId && x.GroupId == enrollment.GroupId))
             {
                 continue;
             }
 
             _db.Subscriptions.Add(new Subscription
             {
-                CentreId = group.First().CentreId,
-                StudentId = group.Key,
+                CentreId = enrollment.CentreId,
+                StudentId = enrollment.StudentId,
+                GroupId = enrollment.GroupId,
                 Month = monthStart,
-                Amount = group.Sum(e => e.Group?.MonthlyFee ?? 0m),
+                Amount = fee,
                 Discount = 0m,
                 DueDate = monthStart.AddDays(9),
                 Status = SubscriptionStatus.Unpaid

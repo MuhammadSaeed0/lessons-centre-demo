@@ -20,6 +20,8 @@ export interface StudentListItem {
   name: string;
   grade: string;
   groups: string[];
+  /** حالة الدفع لكل مجموعة في الشهر الحالي: الطالب اللي في ٣ مجموعات عنده ٣ حالات. */
+  charges?: { groupId: number; group: string; amount: number; paid: number; remaining: number; status: string; statusText: string }[];
   guardianName: string;
   guardianPhone: string;
   phone?: string;
@@ -40,7 +42,7 @@ export interface StudentDetail {
   joinedAt: string;
   notes?: string;
   groups: { groupId: number; name: string; teacher: string; days: string; time: string; monthlyFee: number }[];
-  months: { month: string; amount: number; paid: number; remaining: number; status: string }[];
+  months: { month: string; group?: string; amount: number; paid: number; remaining: number; status: string }[];
   attendance: { sessions: number; present: number; absent: number; late: number; excused: number; rate: number };
 }
 
@@ -49,6 +51,7 @@ export interface Group {
   name: string;
   subject: string;
   grade: string;
+  teacherId: number;
   teacher: string;
   teacherPhone: string;
   days: string;
@@ -92,7 +95,9 @@ export interface SubscriptionRow {
   studentId: number;
   student: string;
   grade: string;
-  groups: string[];
+  /** كل صف في الاشتراكات بقى لمجموعة واحدة: الطالب اللي في ٣ مجموعات عليه ٣ صفوف. */
+  groupId: number;
+  group: string;
   amount: number;
   discount: number;
   paid: number;
@@ -152,6 +157,9 @@ export interface SessionTeacher {
   specialty: string;
   isActive: boolean;
   groupCount: number;
+  /** عدد الطلبة اللي بيدرّسهم فعلاً (مش مجموع أعداد المجموعات). */
+  studentCount: number;
+  groups: { id: number; name: string; studentCount: number }[];
 }
 
 export interface SessionStudent extends StudentListItem {

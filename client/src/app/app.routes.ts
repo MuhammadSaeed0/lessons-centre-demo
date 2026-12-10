@@ -13,6 +13,11 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/groups.page').then((m) => m.GroupsPage),
   },
   {
+    path: 'teachers',
+    title: 'المدرسين',
+    loadComponent: () => import('./pages/teachers.page').then((m) => m.TeachersPage),
+  },
+  {
     path: 'catalogue',
     title: 'الصفوف والمواد',
     loadComponent: () => import('./pages/catalogue.page').then((m) => m.CataloguePage),

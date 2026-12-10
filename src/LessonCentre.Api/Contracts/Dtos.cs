@@ -45,7 +45,7 @@ public record StudentDetailDto(
 
 public record StudentGroupDto(int GroupId, string Name, string Teacher, string Days, string Time, decimal MonthlyFee);
 
-public record StudentMonthDto(DateOnly Month, decimal Amount, decimal Paid, decimal Remaining, string Status);
+public record StudentMonthDto(DateOnly Month, string Group, decimal Amount, decimal Paid, decimal Remaining, string Status);
 
 public record AttendanceSummaryDto(int Sessions, int Present, int Absent, int Late, int Excused, double Rate);
 
@@ -85,7 +85,8 @@ public record SubscriptionRowDto(
     int StudentId,
     string Student,
     string Grade,
-    IReadOnlyList<string> Groups,
+    int GroupId,
+    string Group,
     decimal Amount,
     decimal Discount,
     decimal Paid,

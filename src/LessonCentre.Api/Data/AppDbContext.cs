@@ -46,7 +46,7 @@ public class AppDbContext : DbContext
         b.Entity<FeatureFlag>().HasIndex(x => new { x.CentreId, x.Key }).IsUnique();
         b.Entity<Enrollment>().HasIndex(x => new { x.CentreId, x.StudentId, x.GroupId });
         b.Entity<Attendance>().HasIndex(x => new { x.CentreId, x.GroupId, x.StudentId, x.Date }).IsUnique();
-        b.Entity<Subscription>().HasIndex(x => new { x.CentreId, x.StudentId, x.Month }).IsUnique();
+        b.Entity<Subscription>().HasIndex(x => new { x.CentreId, x.StudentId, x.GroupId, x.Month }).IsUnique();
 
         b.Entity<Subscription>().Property(x => x.Amount).HasPrecision(18, 2);
         b.Entity<Subscription>().Property(x => x.Discount).HasPrecision(18, 2);

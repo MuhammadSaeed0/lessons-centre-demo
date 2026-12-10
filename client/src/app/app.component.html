@@ -132,48 +132,63 @@
         </div>
       </div>
 
-      <div class="colour-grid">
       <div>
-        <div class="field"><label>اللون الأساسي</label></div>
-        <div class="colour-row" style="margin-top: 6px">
-          <input
-            type="color"
-            class="colour-input"
-            aria-label="اللون الأساسي"
-            [value]="setupPrimary()"
-            (input)="pickPrimary($any($event.target).value)"
-          />
-          <input
-            class="input hex-input"
-            maxlength="7"
-            spellcheck="false"
-            aria-label="كود اللون الأساسي"
-            [value]="setupPrimary()"
-            (change)="typePrimary($any($event.target).value)"
-          />
+        <div class="field"><label>باليتات جاهزة</label></div>
+        <p class="muted" style="font-size: 12px; margin: 4px 0 8px">
+          كل باليتة لون أساسي ولون أزرار ولون عناوين متظبطين مع بعض. اختار واحدة وخلاص.
+        </p>
+        <div class="palette-list">
+          @for (palette of palettes; track palette.key) {
+            <button
+              type="button"
+              class="palette"
+              [class.on]="setupPalette() === palette.key"
+              (click)="pickPalette(palette)"
+            >
+              <span class="palette-dots" aria-hidden="true">
+                <span class="palette-dot" [style.background]="palette.primary"></span>
+                <span class="palette-dot" [style.background]="palette.button"></span>
+                <span class="palette-dot" [style.background]="palette.heading"></span>
+              </span>
+              <span class="palette-text">
+                <span class="palette-name">{{ palette.name }}</span>
+                <span class="palette-note">{{ palette.note }}</span>
+              </span>
+              <span class="palette-mark" aria-hidden="true"></span>
+            </button>
+          }
         </div>
       </div>
 
       <div>
-        <div class="field"><label>لون الأزرار</label></div>
-        <div class="colour-row" style="margin-top: 6px">
-          <input
-            type="color"
-            class="colour-input"
-            aria-label="لون الأزرار"
-            [value]="setupButton()"
-            (input)="pickButton($any($event.target).value)"
-          />
-          <input
-            class="input hex-input"
-            maxlength="7"
-            spellcheck="false"
-            aria-label="كود لون الأزرار"
-            [value]="setupButton()"
-            (change)="typeButton($any($event.target).value)"
-          />
+        <div class="field"><label>تعديل يدوي (اختياري)</label></div>
+        <p class="muted" style="font-size: 12px; margin: 4px 0 6px">
+          درجات من نفس عائلة الباليتة المختارة، عشان التناسق يفضل زي ما هو.
+        </p>
+        <div class="shade-line">
+          <span class="shade-label">اللون الأساسي</span>
+          @for (shade of activePalette().shades; track shade) {
+            <button
+              type="button"
+              class="shade"
+              [class.on]="setupPrimary() === shade"
+              [style.background]="shade"
+              (click)="pickShade('primary', shade)"
+            ></button>
+          }
         </div>
-      </div>
+        <div class="shade-line">
+          <span class="shade-label">لون الأزرار</span>
+          @for (shade of activePalette().shades; track shade) {
+            <button
+              type="button"
+              class="shade"
+              [class.on]="setupButton() === shade"
+              [style.background]="shade"
+              (click)="pickShade('button', shade)"
+            ></button>
+          }
+        </div>
       </div>
 
       <div>

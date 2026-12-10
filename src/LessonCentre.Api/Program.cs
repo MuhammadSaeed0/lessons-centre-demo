@@ -96,6 +96,16 @@ using (var scope = app.Services.CreateScope())
     var directory = scope.ServiceProvider.GetRequiredService<TenantDirectory>();
 
     db.Database.EnsureCreated();
+    // الاشتراكات بقت لكل مجموعة على حدة. لو الداتابيز دي اتعملت بالشكل القديم،
+    // بنعيد بناء نسخة العرض الوهمية بس، ومش بنلمس أي داتابيز مش ديمو.
+    if (!HasGroupColumn(db))
+    {
+        var fictional = db.Settings.IgnoreQueryFilters().Any(s => s.Key == "demo.fictional-v2" && s.Value == "true");
+        if (!fictional)
+            throw new InvalidOperationException("This database predates per-group subscriptions. Rebuild the demo database before starting.");
+        db.Database.EnsureDeleted();
+        db.Database.EnsureCreated();
+    }
     DemoSeeder.SeedIfEmpty(db);
     if (!localWrites && (!db.Settings.IgnoreQueryFilters().Any(s => s.Key == "demo.fictional-v2" && s.Value == "true")
         || db.Centres.Count() != 1 || !db.Centres.Any(c => c.Slug == "demo")))
@@ -147,3 +157,17 @@ app.MapFallback("/api/{*path}", () => Results.NotFound());
 app.MapFallbackToFile("index.html");
 
 app.Run();
+
+// هل جدول الاشتراكات فيه عمود المجموعة؟ (الداتابيز القديمة كانت اشتراك واحد للطالب في الشهر)
+static bool HasGroupColumn(AppDbContext db)
+{
+    try
+    {
+        db.Subscriptions.IgnoreQueryFilters().Select(s => new { s.GroupId }).Take(1).ToList();
+        return true;
+    }
+    catch
+    {
+        return false;
+    }
+}

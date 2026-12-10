@@ -146,6 +146,9 @@ public class Subscription : ITenantEntity
     public int CentreId { get; set; }
     public int StudentId { get; set; }
     public Student? Student { get; set; }
+    // كل اشتراك بقى على مجموعة معيّنة: الطالب اللي في ٣ مجموعات عليه ٣ اشتراكات في الشهر.
+    public int GroupId { get; set; }
+    public Group? Group { get; set; }
     public DateOnly Month { get; set; }
     public decimal Amount { get; set; }
     public decimal Discount { get; set; }

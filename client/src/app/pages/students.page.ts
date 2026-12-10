@@ -363,6 +363,15 @@ export class StudentsPage implements OnInit {
     return student.unpaidMonths === 1 ? 'warn' : 'ok';
   }
 
+  /** حالة دفع المجموعة دي في الشهر الحالي، لو الاشتراكات متولدة. */
+  chargeOf(student: StudentListItem, group: string) {
+    return student.charges?.find((charge) => charge.group === group) ?? null;
+  }
+
+  chargeClass(charge: { status: string }): string {
+    return charge.status === 'paid' ? 'ok' : charge.status === 'partial' ? 'warn' : 'bad';
+  }
+
   statusText(student: StudentListItem): string {
     if (!student.isActive) {
       return 'موقوف';

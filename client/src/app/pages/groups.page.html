@@ -77,43 +77,6 @@
   }
 </div>
 
-<div class="card">
-  <div class="card-head">
-    <div>
-      <h2>المدرسين</h2>
-      <p>كل مدرس والمجموعات اللي عليه{{ canTeachers() ? '، وتقدر تضيف مدرس أو تمسحه' : '' }}</p>
-    </div>
-    @if (canTeachers()) {
-      <button class="btn primary" type="button" (click)="openNewTeacher()">+ مدرس جديد</button>
-    }
-  </div>
-
-  @if (teachers().length === 0) {
-    <div class="empty">مفيش مدرسين معروضين في الجلسة دي</div>
-  } @else {
-    <div class="list">
-      @for (teacher of pagedTeachers(); track teacher.id) {
-        <div class="list-item">
-          <div>
-            <div class="strong">{{ teacher.name }}</div>
-            <div class="muted" style="font-size: 12px">
-              {{ teacher.specialty || 'بدون تخصص' }} · {{ teacher.groupCount }} {{ teacher.groupCount === 1 ? 'مجموعة' : 'مجموعات' }}
-              @if (teacher.phone) { · {{ teacher.phone }} }
-            </div>
-          </div>
-          @if (canTeachers()) {
-            <div class="toolbar" style="gap: 6px; flex-wrap: nowrap">
-              <button class="btn ghost small" type="button" (click)="openEditTeacher(teacher)">تعديل</button>
-              <button class="btn ghost small" type="button" (click)="askRemoveTeacher(teacher)">حذف</button>
-            </div>
-          }
-        </div>
-      }
-    </div>
-    <app-pager [total]="teachers().length" [page]="teacherPage()" (pageChange)="setTeacherPage($event)" />
-  }
-</div>
-
 @if (editor(); as draft) {
   <div class="overlay" (click)="closeEditor()">
     <div class="dialog group-form" (click)="$event.stopPropagation()">
@@ -182,32 +145,6 @@
   </div>
 }
 
-@if (teacherEditor(); as draft) {
-  <div class="overlay" (click)="closeTeacherEditor()">
-    <div class="dialog" (click)="$event.stopPropagation()">
-      <h2>{{ draft.id ? 'تعديل المدرس' : 'مدرس جديد' }}</h2>
-      <label class="field">اسم المدرس
-        <input class="input" maxlength="65" [value]="draft.name" (input)="patchTeacher('name', $any($event.target).value)" />
-      </label>
-      <div class="toolbar" style="gap: 10px">
-        <label class="field" style="flex: 1; min-width: 120px">التخصص
-          <input class="input" maxlength="60" [value]="draft.specialty" (input)="patchTeacher('specialty', $any($event.target).value)" />
-        </label>
-        <label class="field" style="flex: 1; min-width: 120px">التليفون
-          <input class="input mono" maxlength="15" [value]="draft.phone" (input)="patchTeacher('phone', $any($event.target).value)" />
-        </label>
-      </div>
-      @if (error()) { <p class="badge bad" style="align-self: flex-start">{{ error() }}</p> }
-      <div class="dialog-actions">
-        <button class="btn ghost" type="button" (click)="closeTeacherEditor()">إلغاء</button>
-        <button class="btn primary" type="button" [disabled]="saving() || !draft.name.trim()" (click)="saveTeacher()">
-          {{ saving() ? 'بيحفظ...' : (draft.id ? 'حفظ التعديل' : 'إضافة المدرس') }}
-        </button>
-      </div>
-    </div>
-  </div>
-}
-
 @if (roster(); as group) {
   <div class="overlay" (click)="closeRoster()">
     <div class="dialog" (click)="$event.stopPropagation()">
@@ -255,69 +192,6 @@
         <button class="btn ghost" type="button" (click)="removing.set(null)">إلغاء</button>
         <button class="btn primary" type="button" [disabled]="saving()" (click)="confirmRemove()">
           {{ saving() ? 'بيمسح...' : 'امسح المجموعة' }}
-        </button>
-      </div>
-    </div>
-  </div>
-}
-
-@if (removingTeacher(); as teacher) {
-  <div class="overlay" (click)="closeRemoveTeacher()">
-    <div class="dialog" (click)="$event.stopPropagation()">
-      <h2>مسح {{ teacher.name }}؟</h2>
-      @if (teacher.groupCount > 0) {
-        <p class="dialog-note">
-          المدرس ده عليه {{ num(teacherGroups().length) }} {{ teacherGroups().length === 1 ? 'مجموعة' : 'مجموعات' }}. اختار مصيرهم قبل ما يتمسح.
-        </p>
-        <div class="list" style="max-height: 190px; overflow-y: auto">
-          @for (group of teacherGroups(); track group.id) {
-            <div class="list-item">
-              <div>
-                <div class="strong">{{ group.name }}</div>
-                <div class="muted" style="font-size: 12px">{{ group.grade }} · {{ num(group.studentCount) }} طالب</div>
-              </div>
-            </div>
-          }
-        </div>
-        <div class="choice-list">
-          <button
-            type="button"
-            class="choice"
-            [class.on]="teacherMode() === 'keep-groups'"
-            (click)="teacherMode.set('keep-groups')"
-          >
-            <span class="choice-mark" aria-hidden="true"></span>
-            <span class="choice-text">
-              <span class="choice-title">سيب المجموعات زي ما هي</span>
-              <span class="choice-note">هتفضل موجودة باسمها وطلبتها، وتتكتب «من غير مدرس» لحد ما تحط مدرس تاني.</span>
-            </span>
-          </button>
-          <button
-            type="button"
-            class="choice"
-            [class.on]="teacherMode() === 'delete-groups'"
-            (click)="teacherMode.set('delete-groups')"
-          >
-            <span class="choice-mark" aria-hidden="true"></span>
-            <span class="choice-text">
-              <span class="choice-title">امسح المجموعات معاه</span>
-              <span class="choice-note">هتتشال المجموعات وتسجيلات طلبتها وحضورها. الخطوة دي مش بترجع.</span>
-            </span>
-          </button>
-        </div>
-      } @else {
-        <p class="dialog-note">المدرس مش عليه أي مجموعات، فمسحه مش بيأثر على أي حاجة تانية في جلسة التجربة.</p>
-      }
-      @if (teacherError()) { <p class="badge bad" style="align-self: flex-start">{{ teacherError() }}</p> }
-      <div class="dialog-actions">
-        <button class="btn ghost" type="button" (click)="closeRemoveTeacher()">إلغاء</button>
-        <button
-          class="btn primary"
-          type="button"
-          [disabled]="saving() || (teacher.groupCount > 0 && !teacherMode())"
-          (click)="confirmRemoveTeacher()"
-        >
-          {{ saving() ? 'بيمسح...' : 'امسح المدرس' }}
         </button>
       </div>
     </div>

@@ -1,0 +1,159 @@
+<div class="stats">
+  <div class="stat brand">
+    <div class="label">المدرسين</div>
+    <div class="value">{{ num(teachers().length) }}</div>
+  </div>
+  <div class="stat">
+    <div class="label">المجموعات اللي عليهم</div>
+    <div class="value">{{ num(groupsTotal()) }}</div>
+  </div>
+  <div class="stat">
+    <div class="label">الطلبة اللي بيدرّسوهم</div>
+    <div class="value">{{ num(studentsTotal()) }}</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <div>
+      <h2>المدرسين</h2>
+      <p>كل مدرس والمجموعات والطلبة اللي عليه{{ canEdit() ? '، وتقدر تضيف مدرس أو تعدّل بياناته أو تمسحه' : '' }}.</p>
+    </div>
+    @if (canEdit()) {
+      <button class="btn primary" type="button" (click)="openNew()">+ مدرس جديد</button>
+    }
+  </div>
+
+  <div class="toolbar" style="margin-bottom: 12px">
+    <input
+      class="input"
+      style="max-width: 320px"
+      placeholder="دوّر باسم المدرس أو التخصص أو التليفون"
+      [value]="search()"
+      (input)="onSearch($event)"
+    />
+  </div>
+
+  @if (rows().length === 0) {
+    <div class="empty">
+      {{ teachers().length === 0 ? 'مفيش مدرسين مسجلين في الجلسة دي' : 'مفيش مدرس مطابق للفلتر' }}
+    </div>
+  } @else {
+    <div class="list">
+      @for (teacher of paged(); track teacher.id) {
+        <div class="list-item">
+          <div>
+            <div class="strong">{{ teacher.name }}</div>
+            <div class="muted" style="font-size: 12.5px">
+              {{ teacher.specialty || 'بدون تخصص' }} · {{ num(teacher.groupCount) }} {{ teacher.groupCount === 1 ? 'مجموعة' : 'مجموعات' }} · {{ num(teacher.studentCount) }} طالب
+              @if (teacher.phone) {
+                <span> · {{ teacher.phone }}</span>
+              }
+            </div>
+            @if (teacher.groups.length > 0) {
+              <div class="muted" style="font-size: 12px; margin-top: 4px">
+                {{ teacher.groups[0].name }}{{ teacher.groups.length > 1 ? ' · +' + num(teacher.groups.length - 1) : '' }}
+              </div>
+            }
+          </div>
+          @if (canEdit()) {
+            <div class="toolbar" style="gap: 6px; flex-wrap: nowrap">
+              <button class="btn ghost small" type="button" (click)="openEdit(teacher)">تعديل</button>
+              <button class="btn ghost small" type="button" (click)="askRemove(teacher)">حذف</button>
+            </div>
+          }
+        </div>
+      }
+    </div>
+    <app-pager [total]="rows().length" [page]="page()" (pageChange)="setPage($event)" />
+  }
+</div>
+
+@if (editor(); as draft) {
+  <div class="overlay" (click)="closeEditor()">
+    <div class="dialog" (click)="$event.stopPropagation()">
+      <h2>{{ draft.id ? 'تعديل المدرس' : 'مدرس جديد' }}</h2>
+      <label class="field">اسم المدرس
+        <input class="input" maxlength="65" [value]="draft.name" (input)="patch('name', $any($event.target).value)" />
+      </label>
+      <div class="toolbar" style="gap: 10px">
+        <label class="field" style="flex: 1; min-width: 120px">التخصص
+          <input class="input" maxlength="60" [value]="draft.specialty" (input)="patch('specialty', $any($event.target).value)" />
+        </label>
+        <label class="field" style="flex: 1; min-width: 120px">التليفون
+          <input class="input mono" maxlength="15" [value]="draft.phone" (input)="patch('phone', $any($event.target).value)" />
+        </label>
+      </div>
+      @if (error()) { <p class="badge bad" style="align-self: flex-start">{{ error() }}</p> }
+      <div class="dialog-actions">
+        <button class="btn ghost" type="button" (click)="closeEditor()">إلغاء</button>
+        <button class="btn primary" type="button" [disabled]="saving() || !draft.name.trim()" (click)="save()">
+          {{ saving() ? 'بيحفظ...' : (draft.id ? 'حفظ التعديل' : 'إضافة المدرس') }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (removing(); as teacher) {
+  <div class="overlay" (click)="closeRemove()">
+    <div class="dialog" (click)="$event.stopPropagation()">
+      <h2>مسح {{ teacher.name }}؟</h2>
+      @if (teacher.groupCount > 0) {
+        <p class="dialog-note">
+          المدرس ده عليه {{ num(removingGroups().length) }} {{ removingGroups().length === 1 ? 'مجموعة' : 'مجموعات' }} و{{ num(teacher.studentCount) }} طالب. اختار مصيرهم قبل ما يتمسح.
+        </p>
+        <div class="list" style="max-height: 190px; overflow-y: auto">
+          @for (group of removingGroups(); track group.id) {
+            <div class="list-item">
+              <div>
+                <div class="strong">{{ group.name }}</div>
+                <div class="muted" style="font-size: 12px">{{ num(group.studentCount) }} طالب</div>
+              </div>
+            </div>
+          }
+        </div>
+        <div class="choice-list">
+          <button
+            type="button"
+            class="choice"
+            [class.on]="removeMode() === 'keep-groups'"
+            (click)="removeMode.set('keep-groups')"
+          >
+            <span class="choice-mark" aria-hidden="true"></span>
+            <span class="choice-text">
+              <span class="choice-title">سيب المجموعات زي ما هي</span>
+              <span class="choice-note">هتفضل موجودة باسمها وطلبتها، وتتكتب «من غير مدرس» لحد ما تحط مدرس تاني.</span>
+            </span>
+          </button>
+          <button
+            type="button"
+            class="choice"
+            [class.on]="removeMode() === 'delete-groups'"
+            (click)="removeMode.set('delete-groups')"
+          >
+            <span class="choice-mark" aria-hidden="true"></span>
+            <span class="choice-text">
+              <span class="choice-title">امسح المجموعات معاه</span>
+              <span class="choice-note">هتتشال المجموعات وتسجيلات طلبتها وحضورها. الخطوة دي مش بترجع.</span>
+            </span>
+          </button>
+        </div>
+      } @else {
+        <p class="dialog-note">المدرس مش عليه أي مجموعات، فمسحه مش بيأثر على أي حاجة تانية في جلسة التجربة.</p>
+      }
+      @if (removeError()) { <p class="badge bad" style="align-self: flex-start">{{ removeError() }}</p> }
+      <div class="dialog-actions">
+        <button class="btn ghost" type="button" (click)="closeRemove()">إلغاء</button>
+        <button
+          class="btn primary"
+          type="button"
+          [disabled]="saving() || (teacher.groupCount > 0 && !removeMode())"
+          (click)="confirmRemove()"
+        >
+          {{ saving() ? 'بيمسح...' : 'امسح المدرس' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
