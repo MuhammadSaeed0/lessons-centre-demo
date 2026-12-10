@@ -135,8 +135,9 @@ using (var scope = app.Services.CreateScope())
     // Keep the proven startup path available if the optional additive fixture update fails.
     try
     {
-        var dedicated = !db.Database.IsSqlServer() || string.Equals(db.Database.GetDbConnection().Database, "db86791", StringComparison.OrdinalIgnoreCase);
-        if (dedicated && (!localWrites || !db.Settings.IgnoreQueryFilters().Any(s => s.Key == "demo.expanded-v3")))
+        // إعداد صريح بدل اسم داتابيز مكتوب في الكود. مقفول افتراضيًا، ولازم الداتابيز تكون ديمو فعلاً.
+        var expansion = app.Configuration.GetValue<bool>("Demo:EnableExpansion");
+        if (expansion && (!localWrites || !db.Settings.IgnoreQueryFilters().Any(s => s.Key == "demo.expanded-v3")))
             DemoExpansion.Apply(db);
     }
     catch (Exception ex) when (db.Database.IsSqlServer())
