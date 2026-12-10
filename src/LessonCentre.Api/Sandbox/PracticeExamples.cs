@@ -14,6 +14,7 @@ internal static class PracticeExamples
         var centre = await db.Centres.AsNoTracking().FirstOrDefaultAsync(ct);
         space.Prefs.CentreName = centre?.Name ?? "";
         space.GradeLadder.AddRange(await db.Grades.AsNoTracking().OrderBy(g => g.Order).Select(g => g.Name).ToListAsync(ct));
+        space.Subjects.AddRange(await db.Subjects.AsNoTracking().OrderBy(s => s.Id).Select(s => s.Name).ToListAsync(ct));
 
         var people = await db.Students.AsNoTracking().OrderBy(s => s.Id)
             .Select(s => new { s.Id, s.Name, Grade = s.Grade!.Name, s.GuardianName, s.GuardianPhone, s.Phone, s.IsActive, s.JoinedAt })

@@ -1,7 +1,7 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { WorkspaceService } from '../core/workspace.service';
 import { Group, SessionTeacher, StudentListItem } from '../core/models';
-import { money, num } from '../core/format';
+import { groupName, money, num } from '../core/format';
 import { ToastService } from '../core/toast.service';
 
 interface GroupEditor {
@@ -15,6 +15,8 @@ interface GroupEditor {
   time: string;
   room: string;
   active: boolean;
+  /** الزائر كتب الاسم بإيده، فمش بنغيّره لوحده لو غيّر المادة أو الصف أو المدرس بعدها. */
+  nameTouched: boolean;
 }
 
 interface TeacherEditor {
@@ -24,6 +26,8 @@ interface TeacherEditor {
   specialty: string;
   active: boolean;
 }
+
+type CatalogueKind = 'grade' | 'subject';
 
 @Component({
   selector: 'app-groups',
@@ -44,6 +48,18 @@ export class GroupsPage implements OnInit {
   readonly saving = signal(false);
   readonly error = signal('');
 
+  // ===== الصفوف والمواد =====
+  readonly newGrade = signal('');
+  readonly newSubject = signal('');
+  readonly catalogueBusy = signal(false);
+  readonly catalogueError = signal('');
+  readonly catalogueRemoving = signal<{ kind: CatalogueKind; name: string } | null>(null);
+
+  // ===== مسح مدرس =====
+  readonly removingTeacher = signal<SessionTeacher | null>(null);
+  readonly reassignTo = signal(0);
+  readonly teacherError = signal('');
+
   readonly money = money;
   readonly num = num;
 
@@ -52,6 +68,10 @@ export class GroupsPage implements OnInit {
   readonly teachers = computed<SessionTeacher[]>(() => this.workspace.session()?.teachers ?? []);
   readonly grades = computed(() => this.workspace.session()?.grades ?? []);
   readonly subjects = computed(() => this.workspace.session()?.subjects ?? []);
+  readonly otherTeachers = computed(() => {
+    const going = this.removingTeacher();
+    return this.teachers().filter((teacher) => teacher.id !== going?.id);
+  });
 
   readonly studentsTotal = computed(() => this.groups().reduce((sum, g) => sum + g.studentCount, 0));
   readonly teacherCount = computed(() => new Set(this.groups().map((g) => g.teacher)).size);
@@ -83,12 +103,19 @@ export class GroupsPage implements OnInit {
     });
   }
 
+  private teacherName(id: number): string {
+    return this.teachers().find((teacher) => teacher.id === id)?.name ?? '';
+  }
+
   // ===== المجموعات =====
   openNew(): void {
     this.error.set('');
+    const subject = this.subjects()[0] ?? '';
+    const grade = this.grades()[0] ?? '';
+    const teacherId = this.teachers()[0]?.id ?? 0;
     this.editor.set({
-      id: 0, name: '', subject: this.subjects()[0] ?? '', grade: this.grades()[0] ?? '',
-      teacherId: this.teachers()[0]?.id ?? 0, fee: 0, days: '', time: '', room: '', active: true,
+      id: 0, name: groupName(subject, grade, this.teacherName(teacherId)), subject, grade, teacherId,
+      fee: 0, days: '', time: '', room: '', active: true, nameTouched: false,
     });
   }
 
@@ -99,6 +126,8 @@ export class GroupsPage implements OnInit {
       id: group.id, name: group.name, subject: group.subject, grade: group.grade,
       teacherId: teacher?.id ?? this.teachers()[0]?.id ?? 0, fee: group.monthlyFee,
       days: group.days, time: group.time, room: group.room ?? '', active: group.isActive,
+      // المجموعة المحفوظة اسمها ثابت: تعديل المدرس أو المادة بعد كده مش بيعيد تسميتها.
+      nameTouched: true,
     });
   }
 
@@ -107,7 +136,22 @@ export class GroupsPage implements OnInit {
   }
 
   patch<K extends keyof GroupEditor>(key: K, value: GroupEditor[K]): void {
-    this.editor.update((draft) => (draft ? { ...draft, [key]: value } : draft));
+    this.editor.update((draft) => {
+      if (!draft) return draft;
+      const next = { ...draft, [key]: value };
+      if (key === 'name') next.nameTouched = true;
+      if ((key === 'subject' || key === 'grade' || key === 'teacherId') && !next.nameTouched) {
+        next.name = groupName(next.subject, next.grade, this.teacherName(next.teacherId));
+      }
+      return next;
+    });
+  }
+
+  /** يرجّع الاسم المقترح لو الزائر عدّل الاسم بنفسه وبعدين عايز يرجع للتسمية التلقائية. */
+  suggestName(): void {
+    this.editor.update((draft) =>
+      draft ? { ...draft, name: groupName(draft.subject, draft.grade, this.teacherName(draft.teacherId)), nameTouched: false } : draft,
+    );
   }
 
   async save(): Promise<void> {
@@ -189,6 +233,46 @@ export class GroupsPage implements OnInit {
     }
   }
 
+  // ===== الصفوف والمواد =====
+  async addCatalogue(kind: CatalogueKind): Promise<void> {
+    const value = (kind === 'grade' ? this.newGrade() : this.newSubject()).trim();
+    if (!value || this.catalogueBusy()) return;
+    this.catalogueBusy.set(true);
+    this.catalogueError.set('');
+    try {
+      await this.workspace.addCatalogue(kind, value);
+      if (kind === 'grade') this.newGrade.set('');
+      else this.newSubject.set('');
+      this.toast.show(kind === 'grade' ? `اتضاف الصف ${value}` : `اتضافت المادة ${value}`);
+    } catch (err) {
+      this.catalogueError.set(this.message(err, kind === 'grade' ? 'مش قادر أضيف الصف' : 'مش قادر أضيف المادة'));
+    } finally {
+      this.catalogueBusy.set(false);
+    }
+  }
+
+  askRemoveCatalogue(kind: CatalogueKind, name: string): void {
+    this.catalogueError.set('');
+    this.catalogueRemoving.set({ kind, name });
+  }
+
+  async confirmRemoveCatalogue(): Promise<void> {
+    const row = this.catalogueRemoving();
+    if (!row || this.catalogueBusy()) return;
+    this.catalogueBusy.set(true);
+    this.catalogueError.set('');
+    try {
+      await this.workspace.removeCatalogue(row.kind, row.name);
+      this.toast.show(row.kind === 'grade' ? `اتمسح الصف ${row.name}` : `اتمسحت المادة ${row.name}`);
+      this.catalogueRemoving.set(null);
+    } catch (err) {
+      // السبب (عدد الطلبة والمجموعات) بيتعرض جوه النافذة نفسها.
+      this.catalogueError.set(this.message(err, 'مش قادر أمسح اللي اختارته'));
+    } finally {
+      this.catalogueBusy.set(false);
+    }
+  }
+
   // ===== المدرسين =====
   openNewTeacher(): void {
     this.error.set('');
@@ -222,6 +306,35 @@ export class GroupsPage implements OnInit {
       this.load();
     } catch (err) {
       this.error.set(this.message(err, 'مش قادر أحفظ المدرس'));
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  askRemoveTeacher(teacher: SessionTeacher): void {
+    this.teacherError.set('');
+    this.reassignTo.set(0);
+    this.removingTeacher.set(teacher);
+  }
+
+  closeRemoveTeacher(): void {
+    this.removingTeacher.set(null);
+    this.reassignTo.set(0);
+    this.teacherError.set('');
+  }
+
+  async confirmRemoveTeacher(): Promise<void> {
+    const teacher = this.removingTeacher();
+    if (!teacher || this.saving()) return;
+    this.saving.set(true);
+    this.teacherError.set('');
+    try {
+      await this.workspace.remove('teachers', teacher.id, this.reassignTo());
+      this.toast.show(`اتمسح المدرس ${teacher.name}`);
+      this.closeRemoveTeacher();
+      this.load();
+    } catch (err) {
+      this.teacherError.set(this.message(err, 'مش قادر أمسح المدرس'));
     } finally {
       this.saving.set(false);
     }

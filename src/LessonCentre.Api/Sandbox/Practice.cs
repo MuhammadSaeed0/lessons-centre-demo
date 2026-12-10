@@ -38,6 +38,8 @@ public sealed class Space
     public List<PMember> Members { get; } = [];
     public List<PGradePeriod> GradePeriods { get; } = [];
     public List<string> GradeLadder { get; } = [];
+    // مواد السنتر زي ما هي مسجلة عنده، مش بس اللي مستخدمة في مجموعات.
+    public List<string> Subjects { get; } = [];
     public List<PCharge> Charges { get; } = [];
     public List<PAttendance> Attendance { get; } = [];
     public List<Example> Branches { get; } = [new(1, "الفرع الرئيسي", "قاعة ١ إلى ٤ · استقبال وتسجيل الطلاب")];
@@ -149,6 +151,7 @@ public record PreviewRole(string Role);
 public record StudentEdit(int Id, string? Name, string? Grade, string? GuardianName, string? GuardianPhone, string? Phone, bool? Active);
 public record TeacherEdit(int Id, string? Name, string? Phone, string? Specialty, bool? Active);
 public record GroupEdit(int Id, string? Name, string? Subject, string? Grade, int TeacherId, decimal Fee, string? Days, string? Time, string? Room, bool? Active);
+public record CatalogueEdit(string? Kind, string? Name);
 public record EnrollEdit(int StudentId, int GroupId, bool Remove);
 public record RenewalEdit(int StudentId, string? Grade, string? Date);
 public record GraduateEdit(int StudentId, string? Date);
@@ -157,7 +160,7 @@ public record AttendanceEntry(int StudentId, string Status);
 public record AttendanceEdit(int GroupId, string? Date, List<AttendanceEntry>? Rows);
 public record DraftEdit(int Id, string? To, string? Text);
 public record SimpleEdit(int Id, string? Name, string? Detail);
-public record DeleteEdit(string? Area, int Id);
+public record DeleteEdit(string? Area, int Id, int? ReassignTo = null);
 public record FlagEdit(string Key, bool On);
 public record GenerateEdit(string? Month);
 public record PreferencesEdit(string? CentreName, List<string>? Pages, string? PrimaryColor, string? ButtonColor, string? Font);
@@ -325,6 +328,9 @@ public static class Practice
                 if (teacher is null) return Bad("اختار مدرس من القائمة");
                 var subject = Text(edit.Subject, 40) ?? "";
                 var grade = Text(edit.Grade, 40) ?? "";
+                // المادة والصف لازم يكونوا من قوايم السنتر نفسه، عشان التقارير والمجموعات تفضل متسقة.
+                if (space.Subjects.Count > 0 && !space.Subjects.Any(s => SameName(s, subject))) return Bad("اختار المادة من مواد السنتر");
+                if (space.GradeLadder.Count > 0 && !space.GradeLadder.Any(g => SameName(g, grade))) return Bad("اختار الصف من صفوف السنتر");
                 var days = Text(edit.Days, 60) ?? "";
                 var time = Text(edit.Time, 40) ?? "";
                 var room = Text(edit.Room, 30) ?? "";
@@ -339,8 +345,7 @@ public static class Practice
                     space.Groups.Add(created);
                     Log(space, $"ضفت مجموعة: {name} · {teacher.Name}");
                     return Results.Ok(new { id = created.Id });
-                }
-                existing.Name = name;
+                }                existing.Name = name;
                 existing.Subject = subject;
                 existing.Grade = grade;
                 existing.TeacherId = teacher.Id;
@@ -351,6 +356,51 @@ public static class Practice
                 existing.Active = edit.Active ?? existing.Active;
                 Log(space, $"عدلت المجموعة: {name}");
                 return Results.Ok(new { id = existing.Id });
+            })).RequireAuthorization();
+
+        // الصفوف والمواد اللي السنتر بيشتغل بيها. اللي بيتضاف هنا بيظهر على طول في قوايم إضافة المجموعة.
+        group.MapPost("/catalogue", (CatalogueEdit edit, ClaimsPrincipal user, PracticeStore store) =>
+            Write(user, store, "groups", space =>
+            {
+                var kind = edit.Kind;
+                if (kind is not ("grade" or "subject")) return Results.BadRequest();
+                var name = Text(edit.Name, 40);
+                if (string.IsNullOrEmpty(name)) return Bad(kind == "grade" ? "اكتب اسم الصف" : "اكتب اسم المادة");
+                if (name.Length < 2) return Bad("الاسم قصير أوي. خليه حرفين على الأقل.");
+                var list = kind == "grade" ? space.GradeLadder : space.Subjects;
+                if (list.Any(x => SameName(x, name)))
+                    return Bad(kind == "grade" ? "الصف ده موجود في السنتر بالفعل" : "المادة دي موجودة في السنتر بالفعل");
+                if (list.Count >= 20) return Bad("الحد الأقصى 20. امسح واحد الأول.");
+                list.Add(name);
+                Log(space, kind == "grade" ? $"ضفت صف: {name}" : $"ضفت مادة: {name}");
+                return Results.Ok(new { kind, name });
+            })).RequireAuthorization();
+
+        // مسح صف أو مادة: بيتوقف لو عليه طلبة أو مجموعات، عشان مايفضلش سجل معلق في الهوا.
+        group.MapPost("/catalogue/delete", (CatalogueEdit edit, ClaimsPrincipal user, PracticeStore store) =>
+            Write(user, store, "groups", space =>
+            {
+                var kind = edit.Kind;
+                if (kind is not ("grade" or "subject")) return Results.BadRequest();
+                var name = Text(edit.Name, 40) ?? "";
+                var list = kind == "grade" ? space.GradeLadder : space.Subjects;
+                var existing = list.FirstOrDefault(x => SameName(x, name));
+                if (existing is null) return NotFound(kind == "grade" ? "الصف مش موجود" : "المادة مش موجودة");
+                if (list.Count <= 1) return Bad(kind == "grade" ? "ماينفعش تمسح آخر صف في السنتر" : "ماينفعش تمسح آخر مادة في السنتر");
+                if (kind == "grade")
+                {
+                    var students = space.Students.Count(s => SameName(s.Grade, existing));
+                    var onGrade = space.Groups.Count(g => SameName(g.Grade, existing));
+                    if (students > 0 || onGrade > 0) return Bad(UsedMessage(true, students, onGrade));
+                }
+                else
+                {
+                    var onSubject = space.Groups.Count(g => SameName(g.Subject, existing));
+                    if (onSubject > 0) return Bad(UsedMessage(false, 0, onSubject));
+                }
+                list.Remove(existing);
+                Log(space, kind == "grade" ? $"مسحت صف: {existing}" : $"مسحت مادة: {existing}");
+                return Results.Ok();
             })).RequireAuthorization();
 
         group.MapPost("/enroll", (EnrollEdit edit, ClaimsPrincipal user, PracticeStore store) =>
@@ -563,7 +613,20 @@ public static class Practice
                     {
                         var row = space.Teachers.FirstOrDefault(t => t.Id == edit.Id);
                         if (row is null) return Results.NotFound();
-                        if (space.Groups.Any(g => g.TeacherId == row.Id)) return Bad("المدرس ده عليه مجموعات. انقل المجموعات لمدرس تاني الأول.");
+                        var onHim = space.Groups.Where(g => g.TeacherId == row.Id).ToList();
+                        if (onHim.Count > 0)
+                        {
+                            // مفيش مسح بيسيب مجموعات من غير مدرس: المجموعات بتتنقل الأول.
+                            var target = edit.ReassignTo is { } targetId && targetId != row.Id
+                                ? space.Teachers.FirstOrDefault(t => t.Id == targetId)
+                                : null;
+                            if (target is null)
+                                return Bad(onHim.Count == 1
+                                    ? "المدرس ده عليه مجموعة واحدة. انقلها لمدرس تاني الأول."
+                                    : $"المدرس ده عليه {onHim.Count} مجموعات. انقلهم لمدرس تاني الأول.");
+                            foreach (var g in onHim) g.TeacherId = target.Id;
+                            Log(space, $"نقلت {onHim.Count} مجموعة من {row.Name} إلى {target.Name}");
+                        }
                         space.Teachers.Remove(row);
                         Log(space, $"مسحت المدرس: {row.Name}");
                         return Results.Ok();
@@ -669,6 +732,23 @@ public static class Practice
 
     private static bool SameGrade(string? student, string? group) =>
         string.Equals((student ?? "").Trim(), (group ?? "").Trim(), StringComparison.OrdinalIgnoreCase);
+
+    private static bool SameName(string? a, string? b) =>
+        string.Equals((a ?? "").Trim(), (b ?? "").Trim(), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>رسالة واضحة للصف أو المادة اللي عليها طلبة أو مجموعات، بالعدد.</summary>
+    private static string UsedMessage(bool grade, int students, int groups)
+    {
+        var parts = new List<string>();
+        if (students == 1) parts.Add("طالب واحد");
+        else if (students > 1) parts.Add($"{students} طلبة");
+        if (groups == 1) parts.Add("مجموعة واحدة");
+        else if (groups > 1) parts.Add($"{groups} مجموعات");
+        var counts = string.Join(" و", parts);
+        return grade
+            ? $"الصف ده عليه {counts}. انقل الطلبة والمجموعات منه الأول وبعدين امسحه."
+            : $"المادة دي عليها {counts}. انقل المجموعات منها الأول وبعدين امسحها.";
+    }
 
     private static IResult Bad(string message) => Results.BadRequest(new { message });
 
@@ -817,8 +897,8 @@ public static class Practice
             },
             flags = space.Flags.Order().ToArray(),
             can,
-            subjects = space.Groups.Select(g => g.Subject).Where(s => s.Length > 0).Distinct().Order().ToArray(),
-            grades = space.Students.Select(s => s.Grade).Concat(space.Groups.Select(g => g.Grade)).Where(s => s.Length > 0).Distinct().Order().ToArray(),
+            subjects = space.Subjects.ToArray(),
+            grades = space.GradeLadder.ToArray(),
             gradeLadder = space.GradeLadder.ToArray(),
             students,
             groups,

@@ -44,6 +44,41 @@ export function thisMonth(): string {
   return `${now.getFullYear()}-${`${now.getMonth() + 1}`.padStart(2, '0')}`;
 }
 
+/** "الصف الثالث الإعدادي" → "تالتة إعدادي"، ولو الاسم مش على الشكل ده بيفضل زي ما هو. */
+const ORDINALS: Record<string, string> = {
+  'الأول': 'أولى',
+  'الثاني': 'تانية',
+  'الثالث': 'تالتة',
+  'الرابع': 'رابعة',
+  'الخامس': 'خامسة',
+  'السادس': 'سادسة',
+};
+
+const STAGES: Record<string, string> = {
+  'الإعدادي': 'إعدادي',
+  'الثانوي': 'ثانوي',
+  'الابتدائي': 'ابتدائي',
+};
+
+export function shortGrade(grade: string): string {
+  let text = (grade ?? '').trim();
+  if (text.startsWith('الصف ')) {
+    text = text.slice(5).trim();
+  }
+  return text
+    .split(/\s+/)
+    .map((word) => ORDINALS[word] ?? STAGES[word] ?? word)
+    .join(' ');
+}
+
+/** اسم المجموعة زي ما بيتكتب: المادة · الصف · المدرس */
+export function groupName(subject: string, grade: string, teacher: string): string {
+  return [subject, shortGrade(grade), teacher]
+    .map((part) => (part ?? '').trim())
+    .filter((part) => part.length > 0)
+    .join(' · ');
+}
+
 export function shiftMonth(month: string, delta: number): string {
   const [y, m] = month.split('-').map((p) => parseInt(p, 10));
   const dt = new Date(y, (m ?? 1) - 1 + delta, 1);
