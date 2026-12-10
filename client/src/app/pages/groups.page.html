@@ -286,8 +286,11 @@
             [class.on]="teacherMode() === 'keep-groups'"
             (click)="teacherMode.set('keep-groups')"
           >
-            <span class="choice-title">سيب المجموعات زي ما هي</span>
-            <span class="choice-note">هتفضل موجودة باسمها وطلبتها، وتتكتب «من غير مدرس» لحد ما تحط مدرس تاني.</span>
+            <span class="choice-mark" aria-hidden="true"></span>
+            <span class="choice-text">
+              <span class="choice-title">سيب المجموعات زي ما هي</span>
+              <span class="choice-note">هتفضل موجودة باسمها وطلبتها، وتتكتب «من غير مدرس» لحد ما تحط مدرس تاني.</span>
+            </span>
           </button>
           <button
             type="button"
@@ -295,8 +298,11 @@
             [class.on]="teacherMode() === 'delete-groups'"
             (click)="teacherMode.set('delete-groups')"
           >
-            <span class="choice-title">امسح المجموعات معاه</span>
-            <span class="choice-note">هتتشال المجموعات وتسجيلات طلبتها وحضورها. الخطوة دي مش بترجع.</span>
+            <span class="choice-mark" aria-hidden="true"></span>
+            <span class="choice-text">
+              <span class="choice-title">امسح المجموعات معاه</span>
+              <span class="choice-note">هتتشال المجموعات وتسجيلات طلبتها وحضورها. الخطوة دي مش بترجع.</span>
+            </span>
           </button>
         </div>
       } @else {

@@ -976,16 +976,46 @@ tbody tr.clickable:hover {
 
 .choice {
   text-align: start;
-  border: var(--border-w) solid var(--line);
+  border: 2px solid var(--line);
   background: var(--surface);
   border-radius: var(--radius-md);
   padding: 10px 12px;
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
   cursor: pointer;
   font: inherit;
   color: var(--ink);
+}
+
+.choice-mark {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  border: 2px solid var(--line);
+  border-radius: 999px;
+  position: relative;
+  background: var(--surface);
+}
+
+.choice-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.choice.on .choice-mark {
+  border-color: var(--brand);
+}
+
+.choice.on .choice-mark::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 999px;
+  background: var(--brand);
 }
 
 .choice:hover {
@@ -995,6 +1025,7 @@ tbody tr.clickable:hover {
 .choice.on {
   border-color: var(--brand);
   background: var(--brand-soft);
+  box-shadow: 0 0 0 3px var(--brand-soft);
 }
 
 .choice-title {
