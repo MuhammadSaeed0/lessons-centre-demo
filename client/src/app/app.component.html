@@ -96,7 +96,7 @@
         @if (isPractice()) {
           التغييرات بتتطبق على نفس الجلسة، فالتعديلات اللي عملتها بتفضل موجودة.
         } @else {
-          اسم السنتر والصفحات والشكل. التغييرات بتخصك لوحدك ومش بتأثر على أي زائر تاني.
+          اسم السنتر والصفحات والألوان والخط. التغييرات بتخصك لوحدك ومش بتأثر على أي زائر تاني.
         }
       </p>
 
@@ -132,21 +132,71 @@
         </div>
       </div>
 
+      <div class="colour-grid">
       <div>
-        <div class="field"><label>الشكل (ثيم)</label></div>
+        <div class="field"><label>اللون الأساسي</label></div>
+        <div class="colour-row" style="margin-top: 6px">
+          <input
+            type="color"
+            class="colour-input"
+            aria-label="اللون الأساسي"
+            [value]="setupPrimary()"
+            (input)="pickPrimary($any($event.target).value)"
+          />
+          <input
+            class="input hex-input"
+            maxlength="7"
+            spellcheck="false"
+            aria-label="كود اللون الأساسي"
+            [value]="setupPrimary()"
+            (change)="typePrimary($any($event.target).value)"
+          />
+        </div>
+      </div>
+
+      <div>
+        <div class="field"><label>لون الأزرار</label></div>
+        <div class="colour-row" style="margin-top: 6px">
+          <input
+            type="color"
+            class="colour-input"
+            aria-label="لون الأزرار"
+            [value]="setupButton()"
+            (input)="pickButton($any($event.target).value)"
+          />
+          <input
+            class="input hex-input"
+            maxlength="7"
+            spellcheck="false"
+            aria-label="كود لون الأزرار"
+            [value]="setupButton()"
+            (change)="typeButton($any($event.target).value)"
+          />
+        </div>
+      </div>
+      </div>
+
+      <div>
+        <div class="field"><label>الخط</label></div>
         <div class="toolbar" style="margin-top: 6px">
-          @for (option of theme.themes; track option.key) {
+          @for (option of theme.fonts; track option.key) {
             <button
               type="button"
-              class="chip theme-chip"
-              [class.active]="setupTheme() === option.key"
-              (click)="pickTheme(option.key)"
+              class="chip font-chip"
+              [class.active]="setupFont() === option.key"
+              [style.font-family]="option.stack"
+              (click)="pickFont(option.key)"
             >
-              <span class="swatch" [class.square]="option.shape === 'square'" [class.pill]="option.shape === 'pill'" [style.background]="option.swatch"></span>
               {{ option.label }}
             </button>
           }
         </div>
+      </div>
+
+      <div class="appearance-preview">
+        <span class="preview-pill">اللون الأساسي</span>
+        <span class="preview-btn">زرار بلون الأزرار</span>
+        <span class="preview-text">الطلاب والمجموعات بالخط المختار</span>
       </div>
 
       @if (setupError()) {

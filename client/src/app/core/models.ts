@@ -177,7 +177,9 @@ export interface SessionNote {
 export interface SessionPrefs {
   centreName: string;
   pages: string[];
-  theme: string;
+  primaryColor: string;
+  buttonColor: string;
+  font: string;
 }
 
 export interface SessionInfo {

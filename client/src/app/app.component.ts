@@ -2,7 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { BrandService } from './core/brand.service';
-import { ThemeService } from './core/theme.service';
+import { normalizeHex, ThemeService } from './core/theme.service';
 import { ToastService } from './core/toast.service';
 import { WorkspaceService } from './core/workspace.service';
 import { dayLabel, todayIso } from './core/format';
@@ -86,7 +86,9 @@ export class AppComponent {
   readonly setupName = signal('');
   readonly setupPages = signal<string[]>([]);
   readonly setupFlags = signal<string[]>([]);
-  readonly setupTheme = signal('teal');
+  readonly setupPrimary = signal(this.theme.primary());
+  readonly setupButton = signal(this.theme.button());
+  readonly setupFont = signal(this.theme.font());
   readonly setupBusy = signal(false);
   readonly setupError = signal('');
 
@@ -122,7 +124,11 @@ export class AppComponent {
   private applySession(): void {
     const session = this.workspace.session();
     if (!session) return;
-    this.theme.set(session.prefs.theme);
+    this.theme.setAll({
+      primary: session.prefs.primaryColor,
+      button: session.prefs.buttonColor,
+      font: session.prefs.font,
+    });
     if (session.prefs.centreName) this.brand.setPreviewName(session.prefs.centreName);
   }
 
@@ -131,7 +137,9 @@ export class AppComponent {
     this.setupName.set(session?.prefs.centreName || this.brand.name());
     this.setupPages.set(session?.prefs.pages ?? this.pageOptions.map((p) => p.key));
     this.setupFlags.set(session?.flags ?? this.flagOptions.map((f) => f.key));
-    this.setupTheme.set(this.theme.current());
+    this.setupPrimary.set(this.theme.primary());
+    this.setupButton.set(this.theme.button());
+    this.setupFont.set(this.theme.font());
     this.setupError.set('');
     this.setupOpen.set(true);
   }
@@ -148,9 +156,37 @@ export class AppComponent {
     this.setupFlags.update((flags) => (flags.includes(key) ? flags.filter((f) => f !== key) : [...flags, key]));
   }
 
-  pickTheme(key: string): void {
-    this.setupTheme.set(key);
-    this.theme.set(key);
+  /** اللون الأساسي بيتطبق على طول، والزائر بيشوف نتيجته في النافذة نفسها. */
+  pickPrimary(value: string): void {
+    const colour = normalizeHex(value);
+    if (!colour) return;
+    this.setupPrimary.set(colour);
+    this.theme.setAll({ primary: colour });
+  }
+
+  pickButton(value: string): void {
+    const colour = normalizeHex(value);
+    if (!colour) return;
+    this.setupButton.set(colour);
+    this.theme.setAll({ button: colour });
+  }
+
+  pickFont(key: string): void {
+    this.setupFont.set(key);
+    this.theme.setAll({ font: key });
+  }
+
+  /** لو الزائر كتب حاجة مش لون، الخانة بترجع لآخر لون صالح. */
+  typePrimary(value: string): void {
+    const colour = normalizeHex(value);
+    if (colour) this.pickPrimary(colour);
+    else this.setupPrimary.set(this.theme.primary());
+  }
+
+  typeButton(value: string): void {
+    const colour = normalizeHex(value);
+    if (colour) this.pickButton(colour);
+    else this.setupButton.set(this.theme.button());
   }
 
   /** مسار سريع: إعدادات جاهزة من غير أي خطوات. */
@@ -186,10 +222,11 @@ export class AppComponent {
         centreName: this.setupName().trim(),
         pages,
         flags: this.setupFlags(),
-        theme: this.setupTheme(),
+        primaryColor: this.setupPrimary(),
+        buttonColor: this.setupButton(),
+        font: this.setupFont(),
       });
       this.applySession();
-      this.theme.set(this.setupTheme());
       this.setupOpen.set(false);
       const path = this.router.url.split('?')[0].replace('/', '');
       if (path === '' || !pages.includes(path)) await this.router.navigate(['/' + pages[0]]);
@@ -211,7 +248,7 @@ export class AppComponent {
       return;
     }
     this.brand.clearPreviewName();
-    this.theme.set('teal');
+    this.theme.reset();
     this.setupOpen.set(false);
     // replaceUrl عشان زرار الرجوع ما يفتحش صفحة من الجلسة اللي خلصت.
     await this.router.navigate(['/'], { replaceUrl: true });

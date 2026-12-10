@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text.RegularExpressions;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -47,12 +48,14 @@ public sealed class Space
     public SessionPrefs Prefs { get; } = new();
 }
 
-/// <summary>اختيارات الزائر: اسم السنتر، الصفحات اللي عايزها، والثيم. بتخص جلسة واحدة.</summary>
+/// <summary>اختيارات الزائر: اسم السنتر، الصفحات، اللون الأساسي، لون الأزرار، والخط. بتخص جلسة واحدة.</summary>
 public sealed class SessionPrefs
 {
     public string? CentreName { get; set; }
     public HashSet<string> Pages { get; } = ["students", "groups", "attendance", "billing", "report"];
-    public string Theme { get; set; } = "teal";
+    public string PrimaryColor { get; set; } = "#0d9488";
+    public string ButtonColor { get; set; } = "#0f766e";
+    public string Font { get; set; } = "plex";
 }
 
 public sealed class PStudent
@@ -157,7 +160,7 @@ public record SimpleEdit(int Id, string? Name, string? Detail);
 public record DeleteEdit(string? Area, int Id);
 public record FlagEdit(string Key, bool On);
 public record GenerateEdit(string? Month);
-public record PreferencesEdit(string? CentreName, List<string>? Pages, string? Theme);
+public record PreferencesEdit(string? CentreName, List<string>? Pages, string? PrimaryColor, string? ButtonColor, string? Font);
 
 public static class Practice
 {
@@ -166,7 +169,8 @@ public static class Practice
     private static readonly string[] Statuses = ["Present", "Absent", "Late", "Excused"];
     private static readonly string[] Editable = ["students", "groups", "teachers", "payments", "attendance", "whatsapp", "branches", "exams"];
     private static readonly string[] Pages = ["students", "groups", "attendance", "billing", "report"];
-    private static readonly string[] Themes = ["teal", "blue", "violet", "amber", "graphite", "dark", "sharp", "soft", "paper"];
+    private static readonly string[] Fonts = ["plex", "cairo", "tajawal", "amiri", "kufi"];
+    private static readonly Regex Colour = new("^#[0-9a-f]{6}$", RegexOptions.Compiled);
 
     public static void AddPractice(this IServiceCollection services)
     {
@@ -594,11 +598,29 @@ public static class Practice
                     space.Prefs.Pages.Clear();
                     foreach (var page in chosen) space.Prefs.Pages.Add(page);
                 }
-                if (edit.Theme is { Length: > 0 } theme && Themes.Contains(theme)) space.Prefs.Theme = theme;
-                Log(space, "حفظت تخصيص العرض: الاسم والصفحات والثيم");
+                if (edit.PrimaryColor is { Length: > 0 } primary)
+                {
+                    if (Hex(primary) is not { } primaryHex) return Bad("اللون الأساسي مش صالح. اختار لون من خانة اللون أو اكتبه زي ‎#0d9488.");
+                    space.Prefs.PrimaryColor = primaryHex;
+                }
+                if (edit.ButtonColor is { Length: > 0 } button)
+                {
+                    if (Hex(button) is not { } buttonHex) return Bad("لون الأزرار مش صالح. اختار لون من خانة اللون أو اكتبه زي ‎#0f766e.");
+                    space.Prefs.ButtonColor = buttonHex;
+                }
+                if (edit.Font is { Length: > 0 } font)
+                {
+                    if (!Fonts.Contains(font)) return Bad("الخط المطلوب مش موجود.");
+                    space.Prefs.Font = font;
+                }
+                Log(space, "حفظت تخصيص العرض: الاسم والصفحات والألوان والخط");
                 return Results.Ok(new
                 {
-                    centreName = space.Prefs.CentreName ?? "", pages = space.Prefs.Pages.Order().ToArray(), theme = space.Prefs.Theme
+                    centreName = space.Prefs.CentreName ?? "",
+                    pages = space.Prefs.Pages.Order().ToArray(),
+                    primaryColor = space.Prefs.PrimaryColor,
+                    buttonColor = space.Prefs.ButtonColor,
+                    font = space.Prefs.Font
                 });
             }
         }).RequireAuthorization();
@@ -649,6 +671,15 @@ public static class Practice
         string.Equals((student ?? "").Trim(), (group ?? "").Trim(), StringComparison.OrdinalIgnoreCase);
 
     private static IResult Bad(string message) => Results.BadRequest(new { message });
+
+    /// <summary>يقبل اللون بالشكل #abc أو #aabbcc ويرجّعه #aabbcc صغير، وأي حاجة تانية بترجع null.</summary>
+    private static string? Hex(string value)
+    {
+        var text = value.Trim().ToLowerInvariant();
+        if (!text.StartsWith('#')) text = "#" + text;
+        if (text.Length == 4) text = $"#{text[1]}{text[1]}{text[2]}{text[2]}{text[3]}{text[3]}";
+        return Colour.IsMatch(text) ? text : null;
+    }
     private static IResult NotFound(string message) => Results.NotFound(new { message });
 
     private static string? Text(string? value, int max)
@@ -780,7 +811,9 @@ public static class Practice
             {
                 centreName = space.Prefs.CentreName ?? "",
                 pages = space.Prefs.Pages.Order().ToArray(),
-                theme = space.Prefs.Theme
+                primaryColor = space.Prefs.PrimaryColor,
+                buttonColor = space.Prefs.ButtonColor,
+                font = space.Prefs.Font
             },
             flags = space.Flags.Order().ToArray(),
             can,

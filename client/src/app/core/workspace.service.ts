@@ -185,10 +185,23 @@ export class WorkspaceService {
     await this.refresh();
   }
 
-  /** الاسم والصفحات والثيم والخصائص بتتطبق على نفس الجلسة، فالتعديلات اللي اتعملت بتفضل موجودة. */
-  async applyPreferences(prefs: { centreName: string; pages: string[]; flags: string[]; theme: string }): Promise<void> {
+  /** الاسم والصفحات والألوان والخط والخصائص بتتطبق على نفس الجلسة، فالتعديلات اللي اتعملت بتفضل موجودة. */
+  async applyPreferences(prefs: {
+    centreName: string;
+    pages: string[];
+    flags: string[];
+    primaryColor: string;
+    buttonColor: string;
+    font: string;
+  }): Promise<void> {
     await firstValueFrom(
-      this.http.post('/api/practice/preferences', { centreName: prefs.centreName, pages: prefs.pages, theme: prefs.theme }),
+      this.http.post('/api/practice/preferences', {
+        centreName: prefs.centreName,
+        pages: prefs.pages,
+        primaryColor: prefs.primaryColor,
+        buttonColor: prefs.buttonColor,
+        font: prefs.font,
+      }),
     );
     const current = new Set(this.sessionState()?.flags ?? []);
     for (const key of new Set([...current, ...prefs.flags])) {
