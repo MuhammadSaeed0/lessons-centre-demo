@@ -55,8 +55,8 @@ public sealed class SessionPrefs
 {
     public string? CentreName { get; set; }
     public HashSet<string> Pages { get; } = ["students", "groups", "teachers", "catalogue", "attendance", "billing", "report"];
-    public string PrimaryColor { get; set; } = "#0d9488";
-    public string ButtonColor { get; set; } = "#0f766e";
+    public string PrimaryColor { get; set; } = "#566472";
+    public string ButtonColor { get; set; } = "#3d4855";
     public string Font { get; set; } = "plex";
 }
 
