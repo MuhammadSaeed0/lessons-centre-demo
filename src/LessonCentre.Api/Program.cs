@@ -109,10 +109,18 @@ using (var scope = app.Services.CreateScope())
             db.Database.ExecuteSqlRaw(db.Database.IsSqlServer()
                 ? "ALTER TABLE Subscriptions ADD GroupId int NOT NULL CONSTRAINT DF_Subscriptions_GroupId DEFAULT 0"
                 : "ALTER TABLE Subscriptions ADD COLUMN GroupId INTEGER NOT NULL DEFAULT 0");
-            db.Payments.IgnoreQueryFilters().ExecuteDelete();
-            db.Subscriptions.IgnoreQueryFilters().ExecuteDelete();
-            db.Settings.IgnoreQueryFilters().Where(s => s.Key == "demo.expanded-v3").ExecuteDelete();
+            // الفهرس القديم كان اشتراك واحد لكل طالب في الشهر، فلازم يتشال قبل ما نقسّم الصفوف.
+            db.Database.ExecuteSqlRaw(db.Database.IsSqlServer()
+                ? "IF EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Subscriptions_CentreId_StudentId_Month' AND object_id = OBJECT_ID('Subscriptions')) DROP INDEX IX_Subscriptions_CentreId_StudentId_Month ON Subscriptions"
+                : "DROP INDEX IF EXISTS IX_Subscriptions_CentreId_StudentId_Month");
+            db.Database.ExecuteSqlRaw(db.Database.IsSqlServer()
+                ? "IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Subscriptions_CentreId_StudentId_GroupId_Month' AND object_id = OBJECT_ID('Subscriptions')) CREATE UNIQUE INDEX IX_Subscriptions_CentreId_StudentId_GroupId_Month ON Subscriptions (CentreId, StudentId, GroupId, Month)"
+                : "CREATE UNIQUE INDEX IF NOT EXISTS IX_Subscriptions_CentreId_StudentId_GroupId_Month ON Subscriptions (CentreId, StudentId, GroupId, Month)");
             db.ChangeTracker.Clear();
+            var moved = SubscriptionMigration.Apply(db);
+            db.SaveChanges();
+            db.ChangeTracker.Clear();
+            app.Logger.LogInformation("Per-group subscription upgrade split {Count} student-months without deleting any payment.", moved);
         }
         catch (Exception ex)
         {
@@ -175,13 +183,13 @@ app.Run();
 // هل جدول الاشتراكات فيه عمود المجموعة؟ (الداتابيز القديمة كانت اشتراك واحد للطالب في الشهر)
 static bool HasGroupColumn(AppDbContext db)
 {
-    try
-    {
-        db.Subscriptions.IgnoreQueryFilters().Select(s => new { s.GroupId }).Take(1).ToList();
-        return true;
-    }
-    catch
-    {
-        return false;
-    }
+    var sql = db.Database.IsSqlServer()
+        ? "SELECT COUNT(*) FROM sys.columns WHERE object_id = OBJECT_ID('Subscriptions') AND name = 'GroupId'"
+        : "SELECT COUNT(*) FROM pragma_table_info('Subscriptions') WHERE name = 'GroupId'";
+    var connection = db.Database.GetDbConnection();
+    if (connection.State != System.Data.ConnectionState.Open)
+        connection.Open();
+    using var command = connection.CreateCommand();
+    command.CommandText = sql;
+    return Convert.ToInt32(command.ExecuteScalar()) > 0;
 }
