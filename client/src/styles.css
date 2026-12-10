@@ -1026,6 +1026,15 @@ tbody tr.clickable:hover {
     padding: 6px 14px 96px;
   }
 
+  /* العنوان وزر الإضافة في كارت واحد: على الموبايل الزر بينزل سطر لوحده بدل ما يزنق النص */
+  .card-head {
+    flex-wrap: wrap;
+  }
+
+  .card-head .btn {
+    white-space: nowrap;
+  }
+
   .toolbar {
     gap: 8px;
   }
