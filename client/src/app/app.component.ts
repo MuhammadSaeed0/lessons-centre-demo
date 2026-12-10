@@ -43,6 +43,11 @@ export class AppComponent {
       icon: 'M12 2 2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5',
     },
     {
+      path: 'catalogue',
+      label: 'الصفوف والمواد',
+      icon: 'M4 6h16M4 12h16M4 18h10M18 15l3 3-3 3',
+    },
+    {
       path: 'attendance',
       label: 'الحضور',
       icon: 'M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11',
@@ -62,6 +67,7 @@ export class AppComponent {
   readonly pageOptions: Option[] = [
     { key: 'students', label: 'الطلاب' },
     { key: 'groups', label: 'المجموعات' },
+    { key: 'catalogue', label: 'الصفوف والمواد' },
     { key: 'attendance', label: 'الحضور' },
     { key: 'billing', label: 'الاشتراكات والمدفوعات' },
     { key: 'report', label: 'تقرير الشهر' },

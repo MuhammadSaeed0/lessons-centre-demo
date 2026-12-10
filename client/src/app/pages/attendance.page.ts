@@ -1,5 +1,8 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 import { WorkspaceService } from '../core/workspace.service';
+import { PagerComponent } from '../core/pager.component';
+import { pageSlice, readPage } from '../core/paging';
 import { AttendanceRow, AttendanceStatus, Group } from '../core/models';
 import { dayLabel, num, todayIso } from '../core/format';
 import { ToastService } from '../core/toast.service';
@@ -7,11 +10,14 @@ import { ToastService } from '../core/toast.service';
 @Component({
   selector: 'app-attendance',
   standalone: true,
+  imports: [PagerComponent],
   templateUrl: './attendance.page.html',
 })
 export class AttendancePage implements OnInit {
   private readonly workspace = inject(WorkspaceService);
   private readonly toast = inject(ToastService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   readonly groups = signal<Group[]>([]);
   readonly groupId = signal<number | null>(null);
@@ -19,6 +25,7 @@ export class AttendancePage implements OnInit {
   readonly recentDates = signal<string[]>([]);
   private request = 0;
   readonly rows = signal<AttendanceRow[]>([]);
+  readonly page = signal(1);
   readonly loading = signal(true);
   readonly saving = signal(false);
 
@@ -44,8 +51,22 @@ export class AttendancePage implements OnInit {
     };
   });
 
+  /** كشف الحصة على صفحات، عشان المجموعات الكبيرة تفضل مقروءة. */
+  readonly pagedRows = computed(() => pageSlice(this.rows(), this.page()));
+
   ngOnInit(): void {
+    this.route.queryParamMap.subscribe((params) => this.page.set(readPage(params.get('page'))));
     void this.workspace.ready().then(() => this.loadGroups());
+  }
+
+  setPage(page: number): void {
+    this.page.set(page);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { page: page > 1 ? page : null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   private loadGroups(): void {
@@ -88,11 +109,13 @@ export class AttendancePage implements OnInit {
   onGroupChange(event: Event): void {
     this.groupId.set(Number((event.target as HTMLSelectElement).value));
     this.load();
+    this.page.set(1);
   }
 
   onDateChange(event: Event): void {
     this.date.set((event.target as HTMLInputElement).value);
     this.load(this.date());
+    this.page.set(1);
   }
 
   setStatus(studentId: number, status: AttendanceStatus): void {

@@ -32,7 +32,7 @@
     <div class="empty">بيحمّل المجموعات...</div>
   } @else {
     <div class="grid-cards">
-      @for (group of groups(); track group.id) {
+      @for (group of pagedGroups(); track group.id) {
         <div class="group-card">
           <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px">
             <div>
@@ -73,82 +73,9 @@
         <div class="empty">مفيش مجموعات لسه. ابدأ بإضافة مجموعة.</div>
       }
     </div>
+    <app-pager [total]="groups().length" [page]="groupPage()" (pageChange)="setGroupPage($event)" />
   }
 </div>
-
-@if (canEdit()) {
-  <div class="card">
-    <div class="card-head">
-      <div>
-        <h2>الصفوف والمواد</h2>
-        <p>القوايم اللي بتظهر في إضافة مجموعة بتتغذى من هنا. أي صف أو مادة بتضيفها بتظهر على طول في القايمة.</p>
-      </div>
-    </div>
-
-    <div class="toolbar" style="align-items: flex-start; gap: 22px">
-      <div style="flex: 1 1 240px; min-width: 200px">
-        <div class="muted" style="font-size: 12px; margin-bottom: 8px">الصفوف · {{ num(grades().length) }}</div>
-        <div class="toolbar" style="gap: 6px">
-          @for (grade of grades(); track grade) {
-            <span class="pill">
-              {{ grade }}
-              <button type="button" [disabled]="catalogueBusy()" [attr.aria-label]="'مسح ' + grade" (click)="askRemoveCatalogue('grade', grade)">×</button>
-            </span>
-          } @empty {
-            <span class="muted" style="font-size: 12.5px">مفيش صفوف مسجلة</span>
-          }
-        </div>
-        <div class="toolbar" style="gap: 8px; margin-top: 10px">
-          <input
-            class="input"
-            style="flex: 1 1 130px; min-width: 110px"
-            maxlength="40"
-            placeholder="مثال: الصف الرابع الابتدائي"
-            [value]="newGrade()"
-            (input)="newGrade.set($any($event.target).value)"
-          />
-          <button class="btn ghost small" type="button" [disabled]="catalogueBusy() || !newGrade().trim()" (click)="addCatalogue('grade')">
-            إضافة صف
-          </button>
-        </div>
-      </div>
-
-      <div style="flex: 1 1 240px; min-width: 200px">
-        <div class="muted" style="font-size: 12px; margin-bottom: 8px">المواد · {{ num(subjects().length) }}</div>
-        <div class="toolbar" style="gap: 6px">
-          @for (subject of subjects(); track subject) {
-            <span class="pill">
-              {{ subject }}
-              <button type="button" [disabled]="catalogueBusy()" [attr.aria-label]="'مسح ' + subject" (click)="askRemoveCatalogue('subject', subject)">×</button>
-            </span>
-          } @empty {
-            <span class="muted" style="font-size: 12.5px">مفيش مواد مسجلة</span>
-          }
-        </div>
-        <div class="toolbar" style="gap: 8px; margin-top: 10px">
-          <input
-            class="input"
-            style="flex: 1 1 130px; min-width: 110px"
-            maxlength="40"
-            placeholder="مثال: أحياء"
-            [value]="newSubject()"
-            (input)="newSubject.set($any($event.target).value)"
-          />
-          <button class="btn ghost small" type="button" [disabled]="catalogueBusy() || !newSubject().trim()" (click)="addCatalogue('subject')">
-            إضافة مادة
-          </button>
-        </div>
-      </div>
-    </div>
-
-    @if (catalogueError() && !catalogueRemoving()) {
-      <p class="badge bad" style="align-self: flex-start">{{ catalogueError() }}</p>
-    }
-    <p class="muted" style="font-size: 12px; margin: 0">
-      الصفوف بترتيبها من الأصغر للأكبر، وأي صف جديد بيتحط في آخر الترتيب. والصف أو المادة اللي عليها طلبة أو مجموعات مش بتتمسح: انقلهم الأول وبعدين امسح.
-    </p>
-  </div>
-}
 
 <div class="card">
   <div class="card-head">
@@ -165,7 +92,7 @@
     <div class="empty">مفيش مدرسين معروضين في الجلسة دي</div>
   } @else {
     <div class="list">
-      @for (teacher of teachers(); track teacher.id) {
+      @for (teacher of pagedTeachers(); track teacher.id) {
         <div class="list-item">
           <div>
             <div class="strong">{{ teacher.name }}</div>
@@ -183,65 +110,67 @@
         </div>
       }
     </div>
+    <app-pager [total]="teachers().length" [page]="teacherPage()" (pageChange)="setTeacherPage($event)" />
   }
 </div>
 
 @if (editor(); as draft) {
   <div class="overlay" (click)="closeEditor()">
-    <div class="dialog" (click)="$event.stopPropagation()">
-      <h2>{{ draft.id ? 'تعديل المجموعة' : 'مجموعة جديدة' }}</h2>
-      <p class="dialog-note">التغييرات جوه جلسة التجربة بس.</p>
-      <div class="toolbar" style="gap: 10px">
-        <label class="field" style="flex: 1; min-width: 130px">المادة
+    <div class="dialog group-form" (click)="$event.stopPropagation()">
+      <div class="form-head">
+        <h2>{{ draft.id ? 'تعديل المجموعة' : 'مجموعة جديدة' }}</h2>
+        <p class="dialog-note">التغييرات جوه جلسة التجربة بس.</p>
+      </div>
+
+      <div class="form-grid">
+        <label class="field">المادة
           <select class="input" (change)="patch('subject', $any($event.target).value)">
             @for (subject of subjects(); track subject) {
               <option [value]="subject" [selected]="subject === draft.subject">{{ subject }}</option>
             }
           </select>
         </label>
-        <label class="field" style="flex: 1; min-width: 130px">الصف
+        <label class="field">الصف
           <select class="input" (change)="patch('grade', $any($event.target).value)">
             @for (grade of grades(); track grade) {
               <option [value]="grade" [selected]="grade === draft.grade">{{ grade }}</option>
             }
           </select>
         </label>
-      </div>
-      <p class="dialog-note" style="margin: -4px 2px 0">
-        المادة والصف بيتاخدوا من قوايم السنتر. لو محتاج صف أو مادة جديدة، ضيفها من كارت «الصفوف والمواد» في نفس الصفحة.
-      </p>
-      <label class="field">المدرس
-        <select class="input" (change)="patch('teacherId', +$any($event.target).value)">
-          @for (teacher of teachers(); track teacher.id) {
-            <option [value]="teacher.id" [selected]="teacher.id === draft.teacherId">{{ teacher.name }}{{ teacher.specialty ? ' · ' + teacher.specialty : '' }}</option>
-          }
-        </select>
-      </label>
-      <label class="field">اسم المجموعة
-        <input class="input" maxlength="65" [value]="draft.name" (input)="patch('name', $any($event.target).value)" />
-      </label>
-      <p class="dialog-note" style="margin: -6px 2px 0">
-        الاسم بيتكتب لوحده من المادة والصف والمدرس. تقدر تعدّله، ولو عدّلته مش هيتغيّر لوحده تاني.
-      </p>
-      @if (draft.nameTouched) {
-        <button class="btn ghost small" type="button" style="align-self: flex-start" (click)="suggestName()">رجّع الاسم المقترح</button>
-      }
-      <div class="toolbar" style="gap: 10px">
-        <label class="field" style="flex: 1; min-width: 110px">الاشتراك الشهري
+        <label class="field">المدرس
+          <select class="input" (change)="patch('teacherId', +$any($event.target).value)">
+            <option [value]="0" [selected]="draft.teacherId === 0">من غير مدرس</option>
+            @for (teacher of teachers(); track teacher.id) {
+              <option [value]="teacher.id" [selected]="teacher.id === draft.teacherId">{{ teacher.name }}{{ teacher.specialty ? ' · ' + teacher.specialty : '' }}</option>
+            }
+          </select>
+        </label>
+
+        <label class="field span-2">اسم المجموعة
+          <input class="input" maxlength="65" [value]="draft.name" (input)="patch('name', $any($event.target).value)" />
+        </label>
+        <label class="field">الاشتراك الشهري
           <input class="input mono" type="number" min="0" step="5" [value]="draft.fee" (input)="patch('fee', +$any($event.target).value)" />
         </label>
-        <label class="field" style="flex: 1; min-width: 110px">القاعة
+
+        <div class="span-all form-hint">
+          <p class="dialog-note">الاسم بيتكتب لوحده من المادة والصف والمدرس. تقدر تعدّله، ولو عدّلته مش هيتغيّر لوحده تاني.</p>
+          @if (draft.nameTouched) {
+            <button class="btn ghost small" type="button" (click)="suggestName()">رجّع الاسم المقترح</button>
+          }
+        </div>
+
+        <label class="field">القاعة
           <input class="input" maxlength="30" [value]="draft.room" (input)="patch('room', $any($event.target).value)" />
         </label>
-      </div>
-      <div class="toolbar" style="gap: 10px">
-        <label class="field" style="flex: 1; min-width: 120px">الأيام
+        <label class="field">الأيام
           <input class="input" maxlength="60" placeholder="مثال: الأحد والثلاثاء" [value]="draft.days" (input)="patch('days', $any($event.target).value)" />
         </label>
-        <label class="field" style="flex: 1; min-width: 110px">الميعاد
+        <label class="field">الميعاد
           <input class="input" maxlength="40" placeholder="مثال: 5:00 م" [value]="draft.time" (input)="patch('time', $any($event.target).value)" />
         </label>
       </div>
+
       @if (error()) { <p class="badge bad" style="align-self: flex-start">{{ error() }}</p> }
       <div class="dialog-actions">
         <button class="btn ghost" type="button" (click)="closeEditor()">إلغاء</button>
@@ -332,44 +261,44 @@
   </div>
 }
 
-@if (catalogueRemoving(); as row) {
-  <div class="overlay" (click)="catalogueRemoving.set(null)">
-    <div class="dialog" (click)="$event.stopPropagation()">
-      <h2>مسح {{ row.kind === 'grade' ? 'الصف' : 'المادة' }} {{ row.name }}؟</h2>
-      <p class="dialog-note">
-        هيتشال من قايمة {{ row.kind === 'grade' ? 'الصفوف' : 'المواد' }} في إضافة مجموعة. لو عليه طلبة أو مجموعات، المسح بيوقف ويقولك العدد.
-      </p>
-      @if (catalogueError()) { <p class="badge bad" style="align-self: flex-start">{{ catalogueError() }}</p> }
-      <div class="dialog-actions">
-        <button class="btn ghost" type="button" (click)="catalogueRemoving.set(null)">إلغاء</button>
-        <button class="btn primary" type="button" [disabled]="catalogueBusy()" (click)="confirmRemoveCatalogue()">
-          {{ catalogueBusy() ? 'بيمسح...' : 'امسح' }}
-        </button>
-      </div>
-    </div>
-  </div>
-}
-
 @if (removingTeacher(); as teacher) {
   <div class="overlay" (click)="closeRemoveTeacher()">
     <div class="dialog" (click)="$event.stopPropagation()">
       <h2>مسح {{ teacher.name }}؟</h2>
       @if (teacher.groupCount > 0) {
         <p class="dialog-note">
-          المدرس ده عليه {{ num(teacher.groupCount) }} {{ teacher.groupCount === 1 ? 'مجموعة' : 'مجموعات' }}. اختار مدرس تاني تتنقل له المجموعات، وبعد كده يتمسح.
-          اسم المجموعة وسجل الطلبة والحضور مش بيتأثروا.
+          المدرس ده عليه {{ num(teacherGroups().length) }} {{ teacherGroups().length === 1 ? 'مجموعة' : 'مجموعات' }}. اختار مصيرهم قبل ما يتمسح.
         </p>
-        <label class="field">المجموعات تتنقل لمين؟
-          <select class="input" (change)="reassignTo.set(+$any($event.target).value)">
-            <option value="0" [selected]="reassignTo() === 0">اختار مدرس</option>
-            @for (other of otherTeachers(); track other.id) {
-              <option [value]="other.id" [selected]="other.id === reassignTo()">{{ other.name }}{{ other.specialty ? ' · ' + other.specialty : '' }}</option>
-            }
-          </select>
-        </label>
-        @if (otherTeachers().length === 0) {
-          <p class="dialog-note">مفيش مدرس تاني في السنتر. ضيف مدرس جديد الأول وبعدين انقل له المجموعات.</p>
-        }
+        <div class="list" style="max-height: 190px; overflow-y: auto">
+          @for (group of teacherGroups(); track group.id) {
+            <div class="list-item">
+              <div>
+                <div class="strong">{{ group.name }}</div>
+                <div class="muted" style="font-size: 12px">{{ group.grade }} · {{ num(group.studentCount) }} طالب</div>
+              </div>
+            </div>
+          }
+        </div>
+        <div class="choice-list">
+          <button
+            type="button"
+            class="choice"
+            [class.on]="teacherMode() === 'keep-groups'"
+            (click)="teacherMode.set('keep-groups')"
+          >
+            <span class="choice-title">سيب المجموعات زي ما هي</span>
+            <span class="choice-note">هتفضل موجودة باسمها وطلبتها، وتتكتب «من غير مدرس» لحد ما تحط مدرس تاني.</span>
+          </button>
+          <button
+            type="button"
+            class="choice"
+            [class.on]="teacherMode() === 'delete-groups'"
+            (click)="teacherMode.set('delete-groups')"
+          >
+            <span class="choice-title">امسح المجموعات معاه</span>
+            <span class="choice-note">هتتشال المجموعات وتسجيلات طلبتها وحضورها. الخطوة دي مش بترجع.</span>
+          </button>
+        </div>
       } @else {
         <p class="dialog-note">المدرس مش عليه أي مجموعات، فمسحه مش بيأثر على أي حاجة تانية في جلسة التجربة.</p>
       }
@@ -379,7 +308,7 @@
         <button
           class="btn primary"
           type="button"
-          [disabled]="saving() || (teacher.groupCount > 0 && !reassignTo())"
+          [disabled]="saving() || (teacher.groupCount > 0 && !teacherMode())"
           (click)="confirmRemoveTeacher()"
         >
           {{ saving() ? 'بيمسح...' : 'امسح المدرس' }}

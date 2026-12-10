@@ -57,7 +57,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (row of d.rows; track row.id) {
+            @for (row of pagedRows(); track row.id) {
               <tr>
                 <td data-label="الطالب">
                   <div class="strong">{{ row.student }}</div>
@@ -84,6 +84,7 @@
           </tbody>
         </table>
       </div>
+      <app-pager [total]="d.rows.length" [page]="page()" (pageChange)="setPage($event)" />
     }
   </div>
 

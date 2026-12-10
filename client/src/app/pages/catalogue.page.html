@@ -1,0 +1,150 @@
+<div class="card">
+  <div class="card-head">
+    <div>
+      <h2>الصفوف والمواد</h2>
+      <p>القوايم اللي بتظهر في إضافة المجموعة. اللي بتضيفه أو بتعدّله هنا بينزل في القوايم على طول.</p>
+    </div>
+  </div>
+
+  @if (error()) {
+    <p class="badge bad" style="align-self: flex-start">{{ error() }}</p>
+  }
+
+  <div class="catalogue-columns">
+    <section class="catalogue-block">
+      <div class="catalogue-block-head">
+        <h3>الصفوف · {{ num(grades().length) }}</h3>
+        <p class="muted">بترتيبها من الأصغر للأكبر، وأي صف جديد بيتحط في آخر الترتيب.</p>
+      </div>
+
+      @if (canEdit()) {
+        <div class="catalogue-add">
+          <input
+            class="input"
+            maxlength="40"
+            placeholder="مثال: الصف الرابع الابتدائي"
+            [value]="newGrade()"
+            (input)="newGrade.set($any($event.target).value)"
+            (keydown.enter)="add('grade')"
+          />
+          <button class="btn primary small" type="button" [disabled]="busy() || !newGrade().trim()" (click)="add('grade')">
+            إضافة صف
+          </button>
+        </div>
+      }
+
+      <div class="list">
+        @for (grade of grades(); track grade) {
+          <div class="list-item">
+            @if (editing()?.kind === 'grade' && editing()?.name === grade) {
+              <input
+                class="input"
+                maxlength="40"
+                [value]="editValue()"
+                (input)="editValue.set($any($event.target).value)"
+                (keydown.enter)="saveEdit()"
+              />
+              <div class="toolbar" style="gap: 6px; flex-wrap: nowrap">
+                <button class="btn primary small" type="button" [disabled]="busy() || !editValue().trim()" (click)="saveEdit()">حفظ</button>
+                <button class="btn ghost small" type="button" (click)="cancelEdit()">إلغاء</button>
+              </div>
+            } @else {
+              <div>
+                <div class="strong">{{ grade }}</div>
+                <div class="muted" style="font-size: 12px">{{ usage('grade', grade) }}</div>
+              </div>
+              @if (canEdit()) {
+                <div class="toolbar" style="gap: 6px; flex-wrap: nowrap">
+                  <button class="btn ghost small" type="button" (click)="startEdit('grade', grade)">تعديل</button>
+                  <button class="btn ghost small" type="button" (click)="askRemove('grade', grade)">حذف</button>
+                </div>
+              }
+            }
+          </div>
+        } @empty {
+          <div class="empty">مفيش صفوف مسجلة لسه</div>
+        }
+      </div>
+    </section>
+
+    <section class="catalogue-block">
+      <div class="catalogue-block-head">
+        <h3>المواد · {{ num(subjects().length) }}</h3>
+        <p class="muted">المواد اللي بتتدرّس في السنتر.</p>
+      </div>
+
+      @if (canEdit()) {
+        <div class="catalogue-add">
+          <input
+            class="input"
+            maxlength="40"
+            placeholder="مثال: أحياء"
+            [value]="newSubject()"
+            (input)="newSubject.set($any($event.target).value)"
+            (keydown.enter)="add('subject')"
+          />
+          <button class="btn primary small" type="button" [disabled]="busy() || !newSubject().trim()" (click)="add('subject')">
+            إضافة مادة
+          </button>
+        </div>
+      }
+
+      <div class="list">
+        @for (subject of subjects(); track subject) {
+          <div class="list-item">
+            @if (editing()?.kind === 'subject' && editing()?.name === subject) {
+              <input
+                class="input"
+                maxlength="40"
+                [value]="editValue()"
+                (input)="editValue.set($any($event.target).value)"
+                (keydown.enter)="saveEdit()"
+              />
+              <div class="toolbar" style="gap: 6px; flex-wrap: nowrap">
+                <button class="btn primary small" type="button" [disabled]="busy() || !editValue().trim()" (click)="saveEdit()">حفظ</button>
+                <button class="btn ghost small" type="button" (click)="cancelEdit()">إلغاء</button>
+              </div>
+            } @else {
+              <div>
+                <div class="strong">{{ subject }}</div>
+                <div class="muted" style="font-size: 12px">{{ usage('subject', subject) }}</div>
+              </div>
+              @if (canEdit()) {
+                <div class="toolbar" style="gap: 6px; flex-wrap: nowrap">
+                  <button class="btn ghost small" type="button" (click)="startEdit('subject', subject)">تعديل</button>
+                  <button class="btn ghost small" type="button" (click)="askRemove('subject', subject)">حذف</button>
+                </div>
+              }
+            }
+          </div>
+        } @empty {
+          <div class="empty">مفيش مواد مسجلة لسه</div>
+        }
+      </div>
+    </section>
+  </div>
+
+  <p class="muted" style="font-size: 12px; margin: 0">
+    الصف أو المادة اللي عليها طلبة أو مجموعات مش بتتمسح: انقلهم الأول وبعدين امسح. تعديل الاسم بيمشي على الطلبة والمجموعات اللي عليه، واسم المجموعة المحفوظ بيفضل زي ما هو.
+  </p>
+</div>
+
+@if (removing(); as row) {
+  <div class="overlay" (click)="closeRemove()">
+    <div class="dialog" (click)="$event.stopPropagation()">
+      <h2>مسح {{ row.kind === 'grade' ? 'الصف' : 'المادة' }} {{ row.name }}؟</h2>
+      <p class="dialog-note">
+        هيتشال من قايمة {{ row.kind === 'grade' ? 'الصفوف' : 'المواد' }} في إضافة المجموعة. لو عليه طلبة أو مجموعات، المسح بيوقف ويقولك العدد.
+      </p>
+      @if (removeError()) {
+        <p class="badge bad" style="align-self: flex-start">{{ removeError() }}</p>
+      }
+      <div class="dialog-actions">
+        <button class="btn ghost" type="button" (click)="closeRemove()">إلغاء</button>
+        <button class="btn primary" type="button" [disabled]="busy()" (click)="confirmRemove()">
+          {{ busy() ? 'بيمسح...' : 'امسح' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

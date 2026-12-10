@@ -62,7 +62,7 @@
   } @else if (rows().length === 0) {
     <div class="empty">مفيش طلبة مسجلين في المجموعة في التاريخ ده</div>
   } @else {
-    @for (row of rows(); track row.studentId) {
+    @for (row of pagedRows(); track row.studentId) {
       <div class="att-row">
         <div>
           <div class="att-name">{{ row.name }}</div>
@@ -84,5 +84,6 @@
         </div>
       </div>
     }
+    <app-pager [total]="rows().length" [page]="page()" (pageChange)="setPage($event)" />
   }
 </div>

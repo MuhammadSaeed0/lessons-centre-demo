@@ -1,5 +1,8 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 import { WorkspaceService } from '../core/workspace.service';
+import { PagerComponent } from '../core/pager.component';
+import { pageSlice, readPage } from '../core/paging';
 import { Group, StudentDetail, StudentListItem } from '../core/models';
 import { money, num } from '../core/format';
 import { ToastService } from '../core/toast.service';
@@ -34,17 +37,21 @@ interface Graduation {
 @Component({
   selector: 'app-students',
   standalone: true,
+  imports: [PagerComponent],
   templateUrl: './students.page.html',
 })
 export class StudentsPage implements OnInit {
   private readonly workspace = inject(WorkspaceService);
   private readonly toast = inject(ToastService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   readonly students = signal<StudentListItem[]>([]);
   readonly groups = signal<Group[]>([]);
   readonly loading = signal(true);
   readonly search = signal('');
   readonly groupFilter = signal<number | null>(null);
+  readonly page = signal(1);
 
   readonly selected = signal<StudentDetail | null>(null);
   readonly detailLoading = signal(false);
@@ -77,10 +84,20 @@ export class StudentsPage implements OnInit {
     });
   });
 
+  /** الصفحة اللي بتتعرض دلوقتي من القايمة المفلترة. */
+  readonly paged = computed(() => pageSlice(this.filtered(), this.page()));
+
   readonly lateCount = computed(() => this.students().filter((s) => s.unpaidMonths > 0).length);
   readonly monthlyTotal = computed(() => this.students().reduce((sum, s) => sum + s.monthlyTotal, 0));
 
   ngOnInit(): void {
+    // الصفحة والفلتر في الرابط، عشان يفضلوا زي ما هما مع الريفريش والرجوع.
+    this.route.queryParamMap.subscribe((params) => {
+      this.search.set(params.get('q') ?? '');
+      const group = Number.parseInt(params.get('group') ?? '', 10);
+      this.groupFilter.set(Number.isFinite(group) && group > 0 ? group : null);
+      this.page.set(readPage(params.get('page')));
+    });
     void this.workspace.ready().then(() => this.load());
   }
 
@@ -103,10 +120,31 @@ export class StudentsPage implements OnInit {
 
   onSearch(event: Event): void {
     this.search.set((event.target as HTMLInputElement).value);
+    this.page.set(1);
+    this.syncParams();
   }
 
   setGroup(id: number | null): void {
     this.groupFilter.set(id);
+    this.page.set(1);
+    this.syncParams();
+  }
+
+  setPage(page: number): void {
+    this.page.set(page);
+    this.syncParams();
+  }
+
+  private syncParams(): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        q: this.search().trim() || null,
+        group: this.groupFilter() ?? null,
+        page: this.page() > 1 ? this.page() : null,
+      },
+      replaceUrl: true,
+    });
   }
 
   openStudent(id: number): void {

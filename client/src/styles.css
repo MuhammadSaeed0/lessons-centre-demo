@@ -859,6 +859,8 @@ tbody tr.clickable:hover {
   border-radius: var(--radius-lg);
   padding: 22px;
   width: min(440px, 100%);
+  max-height: calc(100vh - 36px);
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -879,6 +881,183 @@ tbody tr.clickable:hover {
   gap: 8px;
   justify-content: flex-start;
   margin-top: 4px;
+}
+
+/* ===== فورم المجموعة: بالعرض الكامل وشبكة حقول ===== */
+.dialog.group-form {
+  width: min(1040px, 100%);
+  gap: 14px;
+}
+
+.dialog.group-form .dialog-actions {
+  position: sticky;
+  bottom: -22px;
+  padding: 10px 0 2px;
+  background: var(--surface);
+  border-top: 1px solid var(--line-soft);
+}
+
+.form-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px 16px;
+}
+
+.form-grid .span-2,
+.form-grid .span-all {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 700px) {
+  .form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1000px) {
+  .form-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .form-grid .span-2 {
+    grid-column: span 2;
+  }
+}
+
+.form-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.form-hint .dialog-note {
+  margin: 0;
+}
+
+/* ===== تصفح القوايم الطويلة ===== */
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 12.5px;
+}
+
+.pager-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pager-label {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+/* ===== اختيار مصير مجموعات المدرس ===== */
+.choice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.choice {
+  text-align: start;
+  border: var(--border-w) solid var(--line);
+  background: var(--surface);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  cursor: pointer;
+  font: inherit;
+  color: var(--ink);
+}
+
+.choice:hover {
+  border-color: var(--brand);
+}
+
+.choice.on {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+
+.choice-title {
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.choice-note {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ===== صفحة الصفوف والمواد ===== */
+.catalogue-columns {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+.catalogue-block {
+  border: var(--border-w) solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.catalogue-block-head h3 {
+  font-size: 14px;
+  margin-bottom: 2px;
+}
+
+.catalogue-block-head .muted {
+  font-size: 12px;
+  margin: 0;
+}
+
+.catalogue-add {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.catalogue-add .input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.catalogue-add .btn {
+  white-space: nowrap;
+}
+
+.catalogue-block .list-item {
+  background: var(--surface);
+}
+
+@media (min-width: 760px) {
+  .catalogue-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* ===== لوحة الطالب ===== */

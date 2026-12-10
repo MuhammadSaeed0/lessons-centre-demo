@@ -54,7 +54,7 @@ public sealed class Space
 public sealed class SessionPrefs
 {
     public string? CentreName { get; set; }
-    public HashSet<string> Pages { get; } = ["students", "groups", "attendance", "billing", "report"];
+    public HashSet<string> Pages { get; } = ["students", "groups", "catalogue", "attendance", "billing", "report"];
     public string PrimaryColor { get; set; } = "#0d9488";
     public string ButtonColor { get; set; } = "#0f766e";
     public string Font { get; set; } = "plex";
@@ -152,6 +152,7 @@ public record StudentEdit(int Id, string? Name, string? Grade, string? GuardianN
 public record TeacherEdit(int Id, string? Name, string? Phone, string? Specialty, bool? Active);
 public record GroupEdit(int Id, string? Name, string? Subject, string? Grade, int TeacherId, decimal Fee, string? Days, string? Time, string? Room, bool? Active);
 public record CatalogueEdit(string? Kind, string? Name);
+public record CatalogueRename(string? Kind, string? From, string? Name);
 public record EnrollEdit(int StudentId, int GroupId, bool Remove);
 public record RenewalEdit(int StudentId, string? Grade, string? Date);
 public record GraduateEdit(int StudentId, string? Date);
@@ -160,7 +161,7 @@ public record AttendanceEntry(int StudentId, string Status);
 public record AttendanceEdit(int GroupId, string? Date, List<AttendanceEntry>? Rows);
 public record DraftEdit(int Id, string? To, string? Text);
 public record SimpleEdit(int Id, string? Name, string? Detail);
-public record DeleteEdit(string? Area, int Id, int? ReassignTo = null);
+public record DeleteEdit(string? Area, int Id, int? ReassignTo = null, string? Mode = null);
 public record FlagEdit(string Key, bool On);
 public record GenerateEdit(string? Month);
 public record PreferencesEdit(string? CentreName, List<string>? Pages, string? PrimaryColor, string? ButtonColor, string? Font);
@@ -171,7 +172,7 @@ public static class Practice
     private static readonly string[] Methods = ["Cash", "Wallet", "Bank"];
     private static readonly string[] Statuses = ["Present", "Absent", "Late", "Excused"];
     private static readonly string[] Editable = ["students", "groups", "teachers", "payments", "attendance", "whatsapp", "branches", "exams"];
-    private static readonly string[] Pages = ["students", "groups", "attendance", "billing", "report"];
+    private static readonly string[] Pages = ["students", "groups", "catalogue", "attendance", "billing", "report"];
     private static readonly string[] Fonts = ["plex", "cairo", "tajawal", "amiri", "kufi"];
     private static readonly Regex Colour = new("^#[0-9a-f]{6}$", RegexOptions.Compiled);
 
@@ -324,8 +325,9 @@ public static class Practice
                 var name = Text(edit.Name, 65);
                 if (string.IsNullOrEmpty(name)) return Bad("اكتب اسم المجموعة");
                 if (edit.Fee < 0 || edit.Fee > 100000) return Bad("الاشتراك لازم يكون رقم بين صفر و١٠٠٠٠٠");
-                var teacher = space.Teachers.FirstOrDefault(t => t.Id == edit.TeacherId);
-                if (teacher is null) return Bad("اختار مدرس من القائمة");
+                // المدرس اختياري: صفر معناها إن المجموعة من غير مدرس.
+                var teacher = edit.TeacherId == 0 ? null : space.Teachers.FirstOrDefault(t => t.Id == edit.TeacherId);
+                if (edit.TeacherId != 0 && teacher is null) return Bad("اختار مدرس من القائمة");
                 var subject = Text(edit.Subject, 40) ?? "";
                 var grade = Text(edit.Grade, 40) ?? "";
                 // المادة والصف لازم يكونوا من قوايم السنتر نفسه، عشان التقارير والمجموعات تفضل متسقة.
@@ -339,16 +341,16 @@ public static class Practice
                 {
                     var created = new PGroup
                     {
-                        Id = space.NewId(), Name = name, Subject = subject, Grade = grade, TeacherId = teacher.Id,
+                        Id = space.NewId(), Name = name, Subject = subject, Grade = grade, TeacherId = teacher?.Id ?? 0,
                         Fee = edit.Fee, Days = days, Time = time, Room = room, Active = edit.Active ?? true
                     };
                     space.Groups.Add(created);
-                    Log(space, $"ضفت مجموعة: {name} · {teacher.Name}");
+                    Log(space, $"ضفت مجموعة: {name} · {teacher?.Name ?? "من غير مدرس"}");
                     return Results.Ok(new { id = created.Id });
                 }                existing.Name = name;
                 existing.Subject = subject;
                 existing.Grade = grade;
-                existing.TeacherId = teacher.Id;
+                existing.TeacherId = teacher?.Id ?? 0;
                 existing.Fee = edit.Fee;
                 existing.Days = days;
                 existing.Time = time;
@@ -401,6 +403,37 @@ public static class Practice
                 list.Remove(existing);
                 Log(space, kind == "grade" ? $"مسحت صف: {existing}" : $"مسحت مادة: {existing}");
                 return Results.Ok();
+            })).RequireAuthorization();
+
+        // تعديل اسم صف أو مادة: الاسم بيتغيّر في القايمة وفي كل مكان بيستخدمه.
+        // اسم المجموعة المحفوظ بيفضل زي ما هو، عشان الاسم مايتغيّرش تحت إيد صاحبه.
+        group.MapPost("/catalogue/rename", (CatalogueRename edit, ClaimsPrincipal user, PracticeStore store) =>
+            Write(user, store, "groups", space =>
+            {
+                var kind = edit.Kind;
+                if (kind is not ("grade" or "subject")) return Results.BadRequest();
+                var from = Text(edit.From, 40) ?? "";
+                var to = Text(edit.Name, 40);
+                if (string.IsNullOrEmpty(to)) return Bad(kind == "grade" ? "اكتب اسم الصف" : "اكتب اسم المادة");
+                if (to.Length < 2) return Bad("الاسم قصير أوي. خليه حرفين على الأقل.");
+                var list = kind == "grade" ? space.GradeLadder : space.Subjects;
+                var existing = list.FirstOrDefault(x => SameName(x, from));
+                if (existing is null) return NotFound(kind == "grade" ? "الصف مش موجود" : "المادة مش موجودة");
+                if (list.Any(x => !SameName(x, existing) && SameName(x, to)))
+                    return Bad(kind == "grade" ? "الصف ده موجود في السنتر بالفعل" : "المادة دي موجودة في السنتر بالفعل");
+                if (SameName(existing, to)) return Results.Ok(new { kind, name = existing });
+                list[list.IndexOf(existing)] = to;
+                if (kind == "grade")
+                {
+                    foreach (var g in space.Groups.Where(g => SameName(g.Grade, existing))) g.Grade = to;
+                    foreach (var st in space.Students.Where(st => SameName(st.Grade, existing))) st.Grade = to;
+                }
+                else
+                {
+                    foreach (var g in space.Groups.Where(g => SameName(g.Subject, existing))) g.Subject = to;
+                }
+                Log(space, kind == "grade" ? $"عدلت اسم الصف: {existing} ← {to}" : $"عدلت اسم المادة: {existing} ← {to}");
+                return Results.Ok(new { kind, name = to });
             })).RequireAuthorization();
 
         group.MapPost("/enroll", (EnrollEdit edit, ClaimsPrincipal user, PracticeStore store) =>
@@ -614,22 +647,47 @@ public static class Practice
                         var row = space.Teachers.FirstOrDefault(t => t.Id == edit.Id);
                         if (row is null) return Results.NotFound();
                         var onHim = space.Groups.Where(g => g.TeacherId == row.Id).ToList();
+                        var removedGroups = new List<string>();
                         if (onHim.Count > 0)
                         {
-                            // مفيش مسح بيسيب مجموعات من غير مدرس: المجموعات بتتنقل الأول.
-                            var target = edit.ReassignTo is { } targetId && targetId != row.Id
-                                ? space.Teachers.FirstOrDefault(t => t.Id == targetId)
-                                : null;
-                            if (target is null)
+                            // المدرس عليه مجموعات: لازم يتحدد مصيرهم قبل المسح.
+                            // امسحهم معاه، أو سيبهم من غير مدرس، أو انقلهم لمدرس تاني.
+                            var mode = edit.Mode ?? (edit.ReassignTo is null ? null : "reassign");
+                            if (mode == "delete-groups")
+                            {
+                                foreach (var g in onHim)
+                                {
+                                    space.Groups.Remove(g);
+                                    space.Members.RemoveAll(m => m.GroupId == g.Id);
+                                    space.Attendance.RemoveAll(a => a.GroupId == g.Id);
+                                    removedGroups.Add(g.Name);
+                                }
+                                Log(space, $"مسحت {removedGroups.Count} مجموعة مع المدرس {row.Name}");
+                            }
+                            else if (mode == "keep-groups")
+                            {
+                                foreach (var g in onHim) g.TeacherId = 0;
+                                Log(space, $"سابت {onHim.Count} مجموعة من غير مدرس بعد مسح {row.Name}");
+                            }
+                            else if (mode == "reassign")
+                            {
+                                var target = edit.ReassignTo is { } targetId && targetId != row.Id
+                                    ? space.Teachers.FirstOrDefault(t => t.Id == targetId)
+                                    : null;
+                                if (target is null) return Bad("اختار مدرس تاني تتنقل له المجموعات");
+                                foreach (var g in onHim) g.TeacherId = target.Id;
+                                Log(space, $"نقلت {onHim.Count} مجموعة من {row.Name} إلى {target.Name}");
+                            }
+                            else
+                            {
                                 return Bad(onHim.Count == 1
-                                    ? "المدرس ده عليه مجموعة واحدة. انقلها لمدرس تاني الأول."
-                                    : $"المدرس ده عليه {onHim.Count} مجموعات. انقلهم لمدرس تاني الأول.");
-                            foreach (var g in onHim) g.TeacherId = target.Id;
-                            Log(space, $"نقلت {onHim.Count} مجموعة من {row.Name} إلى {target.Name}");
+                                    ? "المدرس ده عليه مجموعة واحدة. اختار تمسحها معاه ولا تسيبها من غير مدرس."
+                                    : $"المدرس ده عليه {onHim.Count} مجموعات. اختار تمسحهم معاه ولا تسيبهم من غير مدرس.");
+                            }
                         }
                         space.Teachers.Remove(row);
                         Log(space, $"مسحت المدرس: {row.Name}");
-                        return Results.Ok();
+                        return Results.Ok(new { removedGroups });
                     }
                     default:
                     {
@@ -861,7 +919,7 @@ public static class Practice
         var groups = space.Groups.Where(g => groupIds is null || groupIds.Contains(g.Id)).Select(g => new
         {
             id = g.Id, name = g.Name, subject = g.Subject, grade = g.Grade,
-            teacher = space.Teachers.FirstOrDefault(t => t.Id == g.TeacherId)?.Name ?? "بدون مدرس",
+            teacher = space.Teachers.FirstOrDefault(t => t.Id == g.TeacherId)?.Name ?? "من غير مدرس",
             teacherPhone = space.Teachers.FirstOrDefault(t => t.Id == g.TeacherId)?.Phone ?? "",
             days = g.Days, time = g.Time, room = g.Room, monthlyFee = g.Fee, isActive = g.Active,
             studentCount = space.Members.Count(m => m.GroupId == g.Id),
@@ -986,7 +1044,7 @@ public static class Practice
             var rows = attendanceByGroup[g.Id].ToList();
             return new
             {
-                groupId = g.Id, name = g.Name, teacher = space.Teachers.FirstOrDefault(t => t.Id == g.TeacherId)?.Name ?? "",
+                groupId = g.Id, name = g.Name, teacher = space.Teachers.FirstOrDefault(t => t.Id == g.TeacherId)?.Name ?? "من غير مدرس",
                 students = space.Members.Count(m => m.GroupId == g.Id),
                 expected = total.Paid + total.Remaining, collected = total.Paid, outstanding = total.Remaining,
                 attendanceRate = Rate(rows)
@@ -1046,7 +1104,7 @@ public static class Practice
             joinedAt = student.JoinedAt.ToString("yyyy-MM-dd"), notes = (string?)null,
             groups = members.Select(g => new
             {
-                groupId = g!.Id, name = g.Name, teacher = space.Teachers.FirstOrDefault(t => t.Id == g.TeacherId)?.Name ?? "",
+                groupId = g!.Id, name = g.Name, teacher = space.Teachers.FirstOrDefault(t => t.Id == g.TeacherId)?.Name ?? "من غير مدرس",
                 days = g.Days, time = g.Time, monthlyFee = g.Fee
             }).ToArray(),
             months = charges.Select(c =>

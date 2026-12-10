@@ -59,7 +59,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (student of filtered(); track student.id) {
+          @for (student of paged(); track student.id) {
             <tr class="clickable" (click)="openStudent(student.id)">
               <td data-label="الطالب">
                 <div class="strong">{{ student.name }}</div>
@@ -91,6 +91,7 @@
         </tbody>
       </table>
     </div>
+    <app-pager [total]="filtered().length" [page]="page()" (pageChange)="setPage($event)" />
   }
 </div>
 

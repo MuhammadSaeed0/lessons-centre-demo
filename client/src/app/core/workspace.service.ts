@@ -170,14 +170,24 @@ export class WorkspaceService {
     await this.refresh();
   }
 
-  async remove(area: 'students' | 'groups' | 'teachers' | 'branches' | 'exams' | 'whatsapp', id: number, reassignTo = 0): Promise<void> {
-    await firstValueFrom(this.http.post('/api/practice/delete', { area, id, reassignTo: reassignTo || null }));
+  async remove(
+    area: 'students' | 'groups' | 'teachers' | 'branches' | 'exams' | 'whatsapp',
+    id: number,
+    reassignTo = 0,
+    mode?: 'delete-groups' | 'keep-groups' | 'reassign',
+  ): Promise<void> {
+    await firstValueFrom(this.http.post('/api/practice/delete', { area, id, reassignTo: reassignTo || null, mode: mode ?? null }));
     await this.refresh();
   }
 
   /** صف أو مادة جديدة في السنتر، بتظهر على طول في قوايم إضافة مجموعة. */
   async addCatalogue(kind: 'grade' | 'subject', name: string): Promise<void> {
     await firstValueFrom(this.http.post('/api/practice/catalogue', { kind, name }));
+    await this.refresh();
+  }
+
+  async renameCatalogue(kind: 'grade' | 'subject', from: string, to: string): Promise<void> {
+    await firstValueFrom(this.http.post('/api/practice/catalogue/rename', { kind, from, name: to }));
     await this.refresh();
   }
 

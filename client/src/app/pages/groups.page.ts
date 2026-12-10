@@ -1,5 +1,8 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 import { WorkspaceService } from '../core/workspace.service';
+import { PagerComponent } from '../core/pager.component';
+import { pageSlice, readPage } from '../core/paging';
 import { Group, SessionTeacher, StudentListItem } from '../core/models';
 import { groupName, money, num } from '../core/format';
 import { ToastService } from '../core/toast.service';
@@ -27,16 +30,17 @@ interface TeacherEditor {
   active: boolean;
 }
 
-type CatalogueKind = 'grade' | 'subject';
-
 @Component({
   selector: 'app-groups',
   standalone: true,
+  imports: [PagerComponent],
   templateUrl: './groups.page.html',
 })
 export class GroupsPage implements OnInit {
   private readonly workspace = inject(WorkspaceService);
   private readonly toast = inject(ToastService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   readonly groups = signal<Group[]>([]);
   readonly loading = signal(true);
@@ -48,17 +52,14 @@ export class GroupsPage implements OnInit {
   readonly saving = signal(false);
   readonly error = signal('');
 
-  // ===== الصفوف والمواد =====
-  readonly newGrade = signal('');
-  readonly newSubject = signal('');
-  readonly catalogueBusy = signal(false);
-  readonly catalogueError = signal('');
-  readonly catalogueRemoving = signal<{ kind: CatalogueKind; name: string } | null>(null);
-
   // ===== مسح مدرس =====
   readonly removingTeacher = signal<SessionTeacher | null>(null);
-  readonly reassignTo = signal(0);
+  readonly teacherMode = signal<'delete-groups' | 'keep-groups' | null>(null);
   readonly teacherError = signal('');
+
+  // تصفح القوايم الطويلة
+  readonly groupPage = signal(1);
+  readonly teacherPage = signal(1);
 
   readonly money = money;
   readonly num = num;
@@ -68,9 +69,13 @@ export class GroupsPage implements OnInit {
   readonly teachers = computed<SessionTeacher[]>(() => this.workspace.session()?.teachers ?? []);
   readonly grades = computed(() => this.workspace.session()?.grades ?? []);
   readonly subjects = computed(() => this.workspace.session()?.subjects ?? []);
-  readonly otherTeachers = computed(() => {
+  readonly pagedGroups = computed(() => pageSlice(this.groups(), this.groupPage()));
+  readonly pagedTeachers = computed(() => pageSlice(this.teachers(), this.teacherPage()));
+
+  /** مجموعات المدرس اللي بنمسحه، عشان تبان في نافذة المسح. */
+  readonly teacherGroups = computed(() => {
     const going = this.removingTeacher();
-    return this.teachers().filter((teacher) => teacher.id !== going?.id);
+    return going ? this.groups().filter((group) => group.teacher === going.name) : [];
   });
 
   readonly studentsTotal = computed(() => this.groups().reduce((sum, g) => sum + g.studentCount, 0));
@@ -88,7 +93,33 @@ export class GroupsPage implements OnInit {
   });
 
   ngOnInit(): void {
+    this.route.queryParamMap.subscribe((params) => {
+      this.groupPage.set(readPage(params.get('gp')));
+      this.teacherPage.set(readPage(params.get('tp')));
+    });
     void this.workspace.ready().then(() => this.load());
+  }
+
+  setGroupPage(page: number): void {
+    this.groupPage.set(page);
+    this.syncParams();
+  }
+
+  setTeacherPage(page: number): void {
+    this.teacherPage.set(page);
+    this.syncParams();
+  }
+
+  private syncParams(): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        gp: this.groupPage() > 1 ? this.groupPage() : null,
+        tp: this.teacherPage() > 1 ? this.teacherPage() : null,
+      },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   load(): void {
@@ -124,7 +155,8 @@ export class GroupsPage implements OnInit {
     const teacher = this.teachers().find((t) => t.name === group.teacher);
     this.editor.set({
       id: group.id, name: group.name, subject: group.subject, grade: group.grade,
-      teacherId: teacher?.id ?? this.teachers()[0]?.id ?? 0, fee: group.monthlyFee,
+      // مجموعة من غير مدرس بتفضل كده لما تتفتح للتعديل، مش بتاخد أول مدرس في القايمة.
+      teacherId: teacher?.id ?? 0, fee: group.monthlyFee,
       days: group.days, time: group.time, room: group.room ?? '', active: group.isActive,
       // المجموعة المحفوظة اسمها ثابت: تعديل المدرس أو المادة بعد كده مش بيعيد تسميتها.
       nameTouched: true,
@@ -233,46 +265,6 @@ export class GroupsPage implements OnInit {
     }
   }
 
-  // ===== الصفوف والمواد =====
-  async addCatalogue(kind: CatalogueKind): Promise<void> {
-    const value = (kind === 'grade' ? this.newGrade() : this.newSubject()).trim();
-    if (!value || this.catalogueBusy()) return;
-    this.catalogueBusy.set(true);
-    this.catalogueError.set('');
-    try {
-      await this.workspace.addCatalogue(kind, value);
-      if (kind === 'grade') this.newGrade.set('');
-      else this.newSubject.set('');
-      this.toast.show(kind === 'grade' ? `اتضاف الصف ${value}` : `اتضافت المادة ${value}`);
-    } catch (err) {
-      this.catalogueError.set(this.message(err, kind === 'grade' ? 'مش قادر أضيف الصف' : 'مش قادر أضيف المادة'));
-    } finally {
-      this.catalogueBusy.set(false);
-    }
-  }
-
-  askRemoveCatalogue(kind: CatalogueKind, name: string): void {
-    this.catalogueError.set('');
-    this.catalogueRemoving.set({ kind, name });
-  }
-
-  async confirmRemoveCatalogue(): Promise<void> {
-    const row = this.catalogueRemoving();
-    if (!row || this.catalogueBusy()) return;
-    this.catalogueBusy.set(true);
-    this.catalogueError.set('');
-    try {
-      await this.workspace.removeCatalogue(row.kind, row.name);
-      this.toast.show(row.kind === 'grade' ? `اتمسح الصف ${row.name}` : `اتمسحت المادة ${row.name}`);
-      this.catalogueRemoving.set(null);
-    } catch (err) {
-      // السبب (عدد الطلبة والمجموعات) بيتعرض جوه النافذة نفسها.
-      this.catalogueError.set(this.message(err, 'مش قادر أمسح اللي اختارته'));
-    } finally {
-      this.catalogueBusy.set(false);
-    }
-  }
-
   // ===== المدرسين =====
   openNewTeacher(): void {
     this.error.set('');
@@ -313,13 +305,13 @@ export class GroupsPage implements OnInit {
 
   askRemoveTeacher(teacher: SessionTeacher): void {
     this.teacherError.set('');
-    this.reassignTo.set(0);
+    this.teacherMode.set(null);
     this.removingTeacher.set(teacher);
   }
 
   closeRemoveTeacher(): void {
     this.removingTeacher.set(null);
-    this.reassignTo.set(0);
+    this.teacherMode.set(null);
     this.teacherError.set('');
   }
 
@@ -329,7 +321,7 @@ export class GroupsPage implements OnInit {
     this.saving.set(true);
     this.teacherError.set('');
     try {
-      await this.workspace.remove('teachers', teacher.id, this.reassignTo());
+      await this.workspace.remove('teachers', teacher.id, 0, this.teacherMode() ?? undefined);
       this.toast.show(`اتمسح المدرس ${teacher.name}`);
       this.closeRemoveTeacher();
       this.load();
