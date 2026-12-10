@@ -1,43 +1,123 @@
-<div class="landing" id="top">
-  <header class="landing-head wrap">
-    <a class="identity" href="#top"><span aria-hidden="true">م</span> محمد سعيد</a>
-    <a class="head-link" href="#features">إيه اللي في الديمو؟</a>
-  </header>
-  <main>
-    <section class="hero wrap">
-      <div>
-        <p class="eyebrow"><i></i> مطوّر مواقع وأنظمة إدارة</p>
-        <h1>موقع ونظام إدارة<br>على مقاس شغلك</h1>
-        <p class="lead">أنا محمد سعيد. بعمل مواقع وأنظمة إدارة حسب احتياج شغلك. لو بتدير سنتر دروس، جرّب نموذج يجمع الطلاب والحضور والاشتراكات في مكان واحد.</p>
-        <div class="cta-row"><a class="action primary-action" routerLink="/students" [queryParams]="{ welcome: 1 }">جرّب الديمو <span aria-hidden="true">←</span></a><a class="action secondary-action" href="#custom" (click)="showAddons($event)">إيه اللي ممكن نضيفه؟</a></div>
-        <p class="fine">كل البيانات وهمية. اضغط «جرّب الديمو» وتختار اسم السنتر والصفحات والشكل، والتعديلات بتخصك لوحدك.</p>
+<div class="lp" id="top">
+  <section class="lp-band">
+    <div class="lp-glow" aria-hidden="true"></div>
+
+    <header class="lp-bar lp-wrap">
+      <a class="lp-identity" href="#top">
+        <span class="lp-mark" aria-hidden="true">م</span>
+        <span class="lp-id-text">
+          <strong>محمد سعيد</strong>
+          <small>مواقع وأنظمة إدارة</small>
+        </span>
+      </a>
+      <nav class="lp-nav" aria-label="روابط الصفحة">
+        <a class="lp-link" href="#features" (click)="jump($event, 'features')">إيه اللي في الديمو؟</a>
+        <a class="lp-top-cta" routerLink="/students" [queryParams]="{ welcome: 1 }">جرّب الديمو</a>
+      </nav>
+    </header>
+
+    <div class="lp-wrap lp-hero">
+      <div class="lp-copy">
+        <p class="lp-eyebrow"><span class="lp-rule" aria-hidden="true"></span>مطوّر مواقع وأنظمة إدارة</p>
+        <h1>موقع ونظام إدارة<br><em>على مقاس شغلك</em></h1>
+        <p class="lp-lead">أنا محمد سعيد. بعمل مواقع وأنظمة إدارة حسب احتياج شغلك. لو بتدير سنتر دروس، جرّب نموذج بيجمع الطلاب والحضور والاشتراكات في مكان واحد.</p>
+        <div class="lp-actions">
+          <a class="lp-btn lp-solid" routerLink="/students" [queryParams]="{ welcome: 1 }">جرّب الديمو<span class="lp-arrow" aria-hidden="true">←</span></a>
+          <a class="lp-btn lp-ghost" href="#custom" (click)="jump($event, 'custom')">إيه اللي ممكن نضيفه؟</a>
+        </div>
+        <p class="lp-fine">كل البيانات وهمية. اضغط «جرّب الديمو» وتختار اسم السنتر والصفحات والشكل، والتعديلات بتخصك لوحدك.</p>
       </div>
-      <figure class="hero-preview">
-        <div class="window-top"><span>معاينة نظام السنتر</span><span class="live-label">نموذج تفاعلي</span></div>
-        <a routerLink="/report" class="preview-image" aria-label="افتح تقرير الشهر في الديمو"><img src="sample-report.webp" alt="شاشة تقرير الشهر وفيها المطلوب والمحصّل ونسبة الحضور" width="900" height="520"></a>
-        <figcaption>من تقرير الشهر في الديمو</figcaption>
+
+      <figure class="lp-stage">
+        <div class="lp-stage-back" aria-hidden="true">
+          <img src="sample-students.webp" alt="" width="900" height="520" loading="lazy">
+        </div>
+        <a class="lp-window" routerLink="/report" aria-label="افتح تقرير الشهر في الديمو">
+          <div class="lp-window-bar">
+            <span class="lp-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="lp-window-title">تقرير الشهر</span>
+            <span class="lp-pill">نموذج تفاعلي</span>
+          </div>
+          <img src="sample-report.webp" alt="شاشة تقرير الشهر وفيها المطلوب والمحصّل ونسبة الحضور" width="900" height="520" fetchpriority="high">
+        </a>
+        <figcaption>شاشات من الديمو نفسه</figcaption>
       </figure>
-    </section>
-    <section class="feature-band" id="features"><div class="wrap section">
-      <p class="eyebrow"><i></i> جولة سريعة</p>
-      <h2>إيه اللي هتشوفه في الديمو؟</h2>
-      <div class="example-grid">
+    </div>
+
+    <div class="lp-wrap lp-facts">
+      <div class="lp-fact"><strong>64</strong><span>طالب في بيانات الديمو</span></div>
+      <div class="lp-fact"><strong>12</strong><span>مجموعة بمواعيدها</span></div>
+      <div class="lp-fact"><strong>6</strong><span>مدرسين</span></div>
+      <div class="lp-fact"><strong>4</strong><span>شهور حضور ومدفوعات</span></div>
+    </div>
+  </section>
+
+  <section class="lp-paper" id="features">
+    <div class="lp-wrap lp-section">
+      <div class="lp-head">
+        <p class="lp-eyebrow lp-dark"><span class="lp-rule" aria-hidden="true"></span>جولة سريعة</p>
+        <h2>إيه اللي هتشوفه في الديمو؟</h2>
+        <p class="lp-note">تلات شاشات من اللي بتشتغل عليها كل يوم. اضغط أي واحدة تفتحها في الديمو.</p>
+      </div>
+
+      <div class="lp-cards">
         @for (card of examples; track card.id) {
-          <a class="example" [routerLink]="'/' + card.id">
-            <img [src]="card.image" [alt]="'لقطة من الديمو: ' + card.label" loading="lazy" width="900" height="520">
-            <div><h3>{{ card.label }} <span aria-hidden="true">↗</span></h3><p>{{ card.text }}</p></div>
+          <a class="lp-card" [routerLink]="'/' + card.id">
+            <div class="lp-shot">
+              <div class="lp-frame-bar">
+                <span class="lp-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="lp-frame-title">{{ card.window }}</span>
+              </div>
+              <img [src]="card.image" [alt]="'لقطة من الديمو: ' + card.label" loading="lazy" width="900" height="520">
+            </div>
+            <div class="lp-card-body">
+              <span class="lp-index">{{ card.num }}</span>
+              <h3>{{ card.label }}</h3>
+              <p>{{ card.text }}</p>
+              <span class="lp-go">افتح الشاشة <span aria-hidden="true">←</span></span>
+            </div>
           </a>
         }
       </div>
-    </div></section>
-    <section class="wrap section custom" id="custom">
-      <div><p class="eyebrow"><i></i> حسب احتياجك</p><h2>إيه اللي ممكن نضيفه؟</h2><p>نبدأ بالأساسيات، وبعدها نحدد سوا اللي محتاجه شغلك. تقدر تجرّب الإضافات دي من جوه الديمو نفسه، وتختار اللي يظهرلك. واتساب والدفع هنا محاكاة فقط، من غير إرسال رسائل أو تحصيل فلوس.</p></div>
-      <ul><li>تنبيهات واتساب لأولياء الأمور</li><li>بوابة ولي الأمر</li><li>امتحانات ودرجات</li><li>إدارة أكتر من فرع</li></ul>
-    </section>
-  </main>
-  <footer class="wrap landing-footer">
-    <div><strong>محمد سعيد</strong><p>تصميم وتطوير مواقع وأنظمة إدارة</p></div>
-    @if (brand.whatsappUrl(); as url) { <a class="action primary-action" [href]="url" target="_blank" rel="noopener noreferrer">كلّمني على واتساب</a> }
-    @else { <a class="action secondary-action" routerLink="/students">شوف نموذج السنتر</a> }
+    </div>
+  </section>
+
+  <section class="lp-band lp-band-2" id="custom">
+    <div class="lp-wrap lp-addons">
+      <div>
+        <p class="lp-eyebrow"><span class="lp-rule" aria-hidden="true"></span>حسب احتياجك</p>
+        <h2>إيه اللي ممكن نضيفه؟</h2>
+        <p>نبدأ بالأساسيات، وبعدها نحدد سوا اللي محتاجه شغلك. تقدر تجرّب الإضافات دي من جوه الديمو نفسه، وتختار اللي يظهرلك.</p>
+        <p class="lp-small">واتساب والدفع هنا محاكاة فقط، من غير إرسال رسائل أو تحصيل فلوس.</p>
+      </div>
+      <ul class="lp-addon-list">
+        @for (item of addons; track item) {
+          <li><span class="lp-plus" aria-hidden="true">+</span><span>{{ item }}</span></li>
+        }
+      </ul>
+    </div>
+  </section>
+
+  <section class="lp-paper lp-closing">
+    <div class="lp-wrap lp-closing-inner">
+      <h2>لو شغلك محتاج نظام، خلينا نتكلم.</h2>
+      <p>ابعتلي على واتساب وأقولك اللي ينفع يتعمل لسنترك بالظبط.</p>
+      <div class="lp-actions">
+        @if (brand.whatsappUrl(); as url) {
+          <a class="lp-btn lp-ink" [href]="url" target="_blank" rel="noopener noreferrer">كلّمني على واتساب</a>
+        } @else {
+          <a class="lp-btn lp-ink" routerLink="/students">شوف نموذج السنتر</a>
+        }
+        <a class="lp-btn lp-quiet" routerLink="/students" [queryParams]="{ welcome: 1 }">جرّب الديمو الأول</a>
+      </div>
+    </div>
+  </section>
+
+  <footer class="lp-wrap lp-foot">
+    <div>
+      <strong>محمد سعيد</strong>
+      <p>تصميم وتطوير مواقع وأنظمة إدارة</p>
+    </div>
+    <a class="lp-foot-link" href="#top">فوق ↑</a>
   </footer>
 </div>
