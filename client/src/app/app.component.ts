@@ -8,8 +8,8 @@ import { WorkspaceService } from './core/workspace.service';
 import { dayLabel, todayIso } from './core/format';
 
 function readBuildSha(): string {
-  const meta = document.querySelector('meta[name="build-sha"]');
-  return (meta?.getAttribute('content') ?? '').slice(0, 7);
+  const meta = document.querySelector('meta[name="build-stamp"]');
+  return (meta?.getAttribute('content') ?? '').trim();
 }
 
 interface NavItem {
