@@ -7,11 +7,6 @@ import { ToastService } from './core/toast.service';
 import { WorkspaceService } from './core/workspace.service';
 import { dayLabel, todayIso } from './core/format';
 
-function readBuildSha(): string {
-  const meta = document.querySelector('meta[name="build-stamp"]');
-  return (meta?.getAttribute('content') ?? '').trim();
-}
-
 interface NavItem {
   path: string;
   label: string;
@@ -31,7 +26,6 @@ interface Option {
 })
 export class AppComponent {
   private readonly router = inject(Router);
-  readonly buildSha = readBuildSha();
   readonly brand = inject(BrandService);
   readonly toast = inject(ToastService);
   readonly workspace = inject(WorkspaceService);
