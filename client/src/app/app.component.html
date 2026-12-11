@@ -36,6 +36,12 @@
       <p class="side-hint">
         {{ isPractice() ? 'جلسة تجربة خاصة بيك · بتتمسح بعد ٣٠ دقيقة' : 'نسخة تجريبية ببيانات وهمية' }}
       </p>
+      @if (buildSha) {
+        <p class="side-build">
+          <span>آخر نشر</span>
+          <span class="side-build-sha">{{ buildSha }}</span>
+        </p>
+      }
     </div>
   </aside>
 

@@ -414,6 +414,23 @@ select {
   text-align: center;
 }
 
+.side-build {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  color: var(--muted);
+  font-size: 10.5px;
+  opacity: .75;
+}
+
+.side-build-sha {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: .04em;
+  direction: ltr;
+}
+
 .main {
   flex: 1;
   min-width: 0;
