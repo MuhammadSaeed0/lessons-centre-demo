@@ -1,0 +1,121 @@
+name: Deploy to live site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-live
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build client and API
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: Build Angular client
+        working-directory: client
+        run: |
+          npm ci
+          npm run build
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Publish API
+        run: dotnet publish src/LessonCentre.Api/LessonCentre.Api.csproj -c Release -o publish -p:SourceRevisionId=${{ github.sha }}
+
+      - name: Trim the publish output
+        run: |
+          set -euo pipefail
+          # The host runs the framework-dependent shape: no self-contained runtimes tree.
+          rm -rf publish/runtimes
+
+      - name: Check web.config shape
+        run: |
+          set -euo pipefail
+          grep -q 'processPath="dotnet"' publish/web.config
+          grep -q 'arguments=".\\LessonCentre.Api.dll"' publish/web.config
+          echo "web.config OK"
+          test ! -d publish/runtimes
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: publish
+          retention-days: 7
+
+  deploy:
+    name: Deploy over FTPS
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: publish
+
+      - name: Install lftp
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+
+      - name: Upload to the live site
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASS: ${{ secrets.FTP_PASS }}
+        run: |
+          set -euo pipefail
+          printf '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تحديث</title></head><body style="font-family:sans-serif;padding:40px;text-align:center">الموقع بيتحدّث دلوقتي. جرّب تحديث الصفحة بعد دقيقة.</body></html>\n' > app_offline.htm
+          umask 077
+          {
+            echo 'set cmd:fail-exit true'
+            echo 'set ftp:ssl-force true'
+            echo 'set ftp:ssl-protect-data true'
+            echo 'set ssl:verify-certificate no'
+            echo 'set net:max-retries 3'
+            echo 'set net:timeout 30'
+            printf 'open -u "%s","%s" "%s"\n' "$FTP_USER" "$FTP_PASS" "$FTP_HOST"
+            echo 'put app_offline.htm -o app_offline.htm'
+            echo '!sleep 6'
+            echo 'mirror -R --no-perms --parallel=4 --exclude-glob appsettings.Production.json publish/ /'
+            echo 'mirror -R --delete --no-perms --parallel=4 publish/wwwroot/ /wwwroot/'
+            echo 'rm -f app_offline.htm'
+            echo 'bye'
+          } > /tmp/deploy.lftp
+          lftp -f /tmp/deploy.lftp
+
+      - name: Smoke test the live site
+        run: |
+          set -euo pipefail
+          base=https://lessons-centre-demo.runasp.net
+          for path in / /groups /students /teachers /catalogue; do
+            code=000
+            for i in $(seq 1 20); do
+              code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$base$path" || true)
+              [ "$code" = "200" ] && break
+              sleep 5
+            done
+            echo "$code $path"
+            [ "$code" = "200" ] || { echo "site did not come back on $path"; exit 1; }
+          done
+          served=$(curl -s --max-time 20 "$base/" | grep -o 'main-[A-Z0-9]*\.js' | head -1)
+          echo "serving $served"
+          reported=$(curl -s --max-time 20 "$base/api/version")
+          echo "version: $reported"
+          echo "$reported" | grep -q "$GITHUB_SHA" || { echo "deployed build does not report the pushed commit"; exit 1; }
