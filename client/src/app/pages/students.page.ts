@@ -384,6 +384,9 @@ export class StudentsPage implements OnInit {
 
   private message(err: unknown, fallback: string): string {
     const body = (err as { error?: { message?: string } })?.error;
+    // status 0 = الشبكة قطعت أو السيرفر لسه صاحي من النوم: من غير رسالة خام من المتصفح
+    const status = (err as { status?: number } | null)?.status ?? 0;
+    if (status === 0) return fallback;
     return body?.message ?? fallback;
   }
 }

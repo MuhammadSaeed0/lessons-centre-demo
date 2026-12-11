@@ -246,8 +246,10 @@ export class AppComponent {
       if (path === '' || !pages.includes(path)) await this.router.navigate(['/' + pages[0]]);
       this.toast.show('اتطبق التخصيص على جلستك');
     } catch (err) {
+      const status = (err as { status?: number } | null)?.status ?? 0;
       const body = (err as { error?: { message?: string } })?.error;
-      this.setupError.set(body?.message ?? 'مش قادر أحفظ التخصيص. جرّب تاني.');
+      // status 0 = الشبكة قطعت أو السيرفر كان نايم: منعرضش رسالة المتصفح الخام
+      this.setupError.set(status === 0 ? 'السيرفر كان لسه صاحي من النوم. جرّب تاني بعد لحظة.' : (body?.message ?? 'مش قادر أحفظ التخصيص. جرّب تاني.'));
     } finally {
       this.setupBusy.set(false);
     }
