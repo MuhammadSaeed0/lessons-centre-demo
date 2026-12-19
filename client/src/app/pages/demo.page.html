@@ -1,0 +1,48 @@
+<div class="dm">
+  <header class="dm-bar">
+    <a class="dm-identity" routerLink="/">
+      <span class="dm-mark" aria-hidden="true">م</span>
+      <span class="dm-id-text">
+        <strong>محمد سعيد</strong>
+        <small>مواقع وأنظمة إدارة</small>
+      </span>
+    </a>
+    <a class="dm-back" routerLink="/">الصفحة الرئيسية</a>
+  </header>
+
+  <main class="dm-main">
+    <div class="dm-card">
+      <p class="dm-eyebrow">ديمو نظام إدارة السنتر</p>
+      <h1>بيانات الدخول</h1>
+      <p class="dm-lead">انسخ اليوزر والباسورد، افتح صفحة الدخول، والزقهم هناك.</p>
+
+      @if (!ready) {
+        <p class="dm-warn">لسه بيانات الدخول مش متحطوطة في الصفحة. حطّها في <code>demo.page.ts</code> قبل النشر.</p>
+      }
+
+      <div class="dm-field">
+        <span class="dm-label">اسم المستخدم</span>
+        <div class="dm-row">
+          <code class="dm-value" dir="ltr">{{ demo.login }}</code>
+          <button type="button" class="dm-copy" [class.dm-copy-done]="copied() === 'login'" (click)="copy('login')">
+            {{ copied() === 'login' ? 'اتنسخ ✓' : 'كوبي' }}
+          </button>
+        </div>
+      </div>
+
+      <div class="dm-field">
+        <span class="dm-label">كلمة المرور</span>
+        <div class="dm-row">
+          <code class="dm-value" dir="ltr">{{ demo.password }}</code>
+          <button type="button" class="dm-copy" [class.dm-copy-done]="copied() === 'password'" (click)="copy('password')">
+            {{ copied() === 'password' ? 'اتنسخ ✓' : 'كوبي' }}
+          </button>
+        </div>
+      </div>
+
+      <a class="dm-open" [href]="demo.loginUrl" target="_blank" rel="noopener noreferrer">افتح صفحة الدخول</a>
+
+      <p class="dm-hint">لو زرار الكوبي مش شغال معاك، اضغط مطوّل على البيانات وانسخها بإيدك.</p>
+    </div>
+  </main>
+</div>

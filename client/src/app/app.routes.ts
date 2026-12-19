@@ -3,6 +3,11 @@ import { Routes } from '@angular/router';
 export const routes: Routes = [
   { path: '', pathMatch: 'full', title: 'محمد سعيد | مواقع وأنظمة إدارة', loadComponent: () => import('./pages/intro.page').then(m => m.IntroPage) },
   {
+    path: 'demo',
+    title: 'بيانات دخول الديمو',
+    loadComponent: () => import('./pages/demo.page').then((m) => m.DemoPage),
+  },
+  {
     path: 'students',
     title: 'الطلاب',
     loadComponent: () => import('./pages/students.page').then((m) => m.StudentsPage),

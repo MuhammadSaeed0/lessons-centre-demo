@@ -127,9 +127,9 @@ export class AppComponent {
       const url = this.router.url;
       const path = url.split('?')[0].replace('/', '');
       const item = this.nav.find((n) => n.path === path);
-      this.home.set(path === '');
+      this.home.set(path === '' || path === 'demo');
       this.pageTitle.set(item?.label ?? 'الطلاب');
-      if (path !== '') this.brand.updateTitle();
+      if (path !== '' && path !== 'demo') this.brand.updateTitle();
       if (url.includes('welcome=1')) {
         this.openSetup();
         void this.router.navigate(['/' + (path || 'students')], { replaceUrl: true });

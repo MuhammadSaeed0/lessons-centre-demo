@@ -12,7 +12,7 @@
       </a>
       <nav class="lp-nav" aria-label="روابط الصفحة">
         <a class="lp-link" href="#features" (click)="jump($event, 'features')">إيه اللي في الديمو؟</a>
-        <a class="lp-top-cta" routerLink="/students" [queryParams]="{ welcome: 1 }">جرّب الديمو</a>
+        <a class="lp-top-cta" routerLink="/demo">جرّب الديمو</a>
       </nav>
     </header>
 
@@ -22,10 +22,10 @@
         <h1>موقع ونظام إدارة<br><em>على مقاس شغلك</em></h1>
         <p class="lp-lead">أنا محمد سعيد. بعمل مواقع وأنظمة إدارة حسب احتياج شغلك. لو بتدير سنتر دروس، جرّب نموذج بيجمع الطلاب والحضور والاشتراكات في مكان واحد.</p>
         <div class="lp-actions">
-          <a class="lp-btn lp-solid" routerLink="/students" [queryParams]="{ welcome: 1 }">جرّب الديمو<span class="lp-arrow" aria-hidden="true">←</span></a>
+          <a class="lp-btn lp-solid" routerLink="/demo">جرّب الديمو<span class="lp-arrow" aria-hidden="true">←</span></a>
           <a class="lp-btn lp-ghost" href="#custom" (click)="jump($event, 'custom')">إيه اللي ممكن نضيفه؟</a>
         </div>
-        <p class="lp-fine">كل البيانات وهمية. اضغط «جرّب الديمو» وتختار اسم السنتر والصفحات والشكل، والتعديلات بتخصك لوحدك.</p>
+        <p class="lp-fine">كل البيانات وهمية. اضغط «جرّب الديمو» وهتلاقي بيانات الدخول جاهزة للنسخ، تفتح النظام بيها وتشوفه شغال.</p>
       </div>
 
       <figure class="lp-stage">
@@ -108,7 +108,7 @@
         } @else {
           <a class="lp-btn lp-ink" routerLink="/students">شوف نموذج السنتر</a>
         }
-        <a class="lp-btn lp-quiet" routerLink="/students" [queryParams]="{ welcome: 1 }">جرّب الديمو الأول</a>
+        <a class="lp-btn lp-quiet" routerLink="/demo">جرّب الديمو الأول</a>
       </div>
     </div>
   </section>
