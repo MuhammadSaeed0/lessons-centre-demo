@@ -7,7 +7,7 @@ import { RouterLink } from '@angular/router';
  */
 const DEMO = {
   login: 'DemoAdmin@gmail.com',
-  password: 'Demo@2026',
+  password: 'DemoAdmin00',
   loginUrl: 'https://alnoor-centre.runasp.net/login',
 };
 
